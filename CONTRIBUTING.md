@@ -9,7 +9,7 @@
 
 Por decisão do proprietário, qualquer pessoa pode propor PRs e os PRs prontos para `main`, sem conflito, são incorporados automaticamente, sem revisão humana obrigatória e sem testes obrigatórios. Isso também pode incorporar mudanças com erros. Use um PR em rascunho enquanto ainda estiver trabalhando.
 
-A automação reage a PRs abertos, reabertos, atualizados ou marcados como prontos. Também confere pendências a cada 15 minutos e pode ser iniciada manualmente em Actions. Conflitos precisam ser resolvidos pelo autor. A automação usa o token temporário do GitHub Actions e não baixa nem executa código enviado no PR.
+A automação confere PRs pendentes a cada 15 minutos e pode ser iniciada manualmente em Actions. O agendamento do GitHub pode sofrer atrasos. Conflitos precisam ser resolvidos pelo autor. A automação usa o token temporário do GitHub Actions, roda a partir de `main` e não baixa nem executa código enviado no PR. Eventos públicos de PR não recebem esse token de escrita.
 
 ## Versão mais recente
 
