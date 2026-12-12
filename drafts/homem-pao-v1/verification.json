@@ -1,0 +1,62 @@
+{
+  "files": [
+    {
+      "file": "selection-icon-v1.png",
+      "width": 1254,
+      "height": 1254,
+      "colorType": 2,
+      "bytes": 1761248
+    },
+    {
+      "file": "core-atlas-v1.png",
+      "width": 1448,
+      "height": 1086,
+      "colorType": 6,
+      "bytes": 1638875
+    },
+    {
+      "file": "movement-atlas-v1.png",
+      "width": 1448,
+      "height": 1086,
+      "colorType": 6,
+      "bytes": 1476999
+    },
+    {
+      "file": "advanced-atlas-v1.png",
+      "width": 1448,
+      "height": 1086,
+      "colorType": 6,
+      "bytes": 1557135
+    },
+    {
+      "file": "reactions-atlas-v1.png",
+      "width": 1448,
+      "height": 1086,
+      "colorType": 6,
+      "bytes": 1604207
+    },
+    {
+      "file": "special-atlas-v1.png",
+      "width": 1535,
+      "height": 1024,
+      "colorType": 6,
+      "bytes": 1291940
+    },
+    {
+      "file": "victory-atlas-v2.png",
+      "width": 1536,
+      "height": 1024,
+      "colorType": 6,
+      "bytes": 2118021
+    }
+  ],
+  "moveCount": 35,
+  "runtimeIntegration": true,
+  "notes": "Latest change: droplets and liquid shader removed; eight-frame idle and walk added. 175 character checks plus 24 match and selection regression checks passed. Native Godot screenshots captured.",
+  "integrationChecks": 175,
+  "integrationFailures": 0,
+  "regressionChecks": 284,
+  "regressionFailures": 0,
+  "currentRegressionChecks": 24,
+  "currentRegressionFailures": 0
+}

@@ -1,0 +1,7 @@
+{
+  "tool": "ImageGen integrado",
+  "source": "assets/fighters/homem-pao/special-atlas-v1.png",
+  "output": "assets/fighters/homem-pao/special-atlas-v2.png",
+  "prompt": "Use case: precise-object-edit. Edit the supplied HOMEM PÃO 6-cell attack sprite atlas. CRITICAL BUG FIX: Remove the thin BLACK ROUNDED RECTANGULAR PANEL BORDERS surrounding each cell, including the horizontal and vertical border lines and corner arcs. Those boxes are NOT part of the character and must vanish completely. Remove any background or residual panel shadow too. Output real transparent RGBA pixels outside the actual character silhouettes and golden impact wave effects. Keep all five bread character poses and sixth wave-only effect, exact 3 columns by 2 rows layout, character positions, dimensions, poses, anatomy, black CHARACTER outlines, golden palette and highlights. No panels, no rectangles, no cell boundaries, no floor, no shadows, no labels. Preserve the black outlines that trace the bread character and wave, only remove the large outer enclosing rectangle outlines.",
+  "fix": "Removed outer panel borders and residual background; retained character contours and golden effect."
+}

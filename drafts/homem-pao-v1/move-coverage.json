@@ -1,0 +1,250 @@
+{
+  "status": "Proposta de correspondência visual; não aplicado",
+  "moves": [
+    {
+      "id": "punch_light",
+      "name": "Soco leve",
+      "pose": "punch",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 5
+    },
+    {
+      "id": "punch_medium",
+      "name": "Soco médio",
+      "pose": "punch",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 5
+    },
+    {
+      "id": "punch_heavy",
+      "name": "Soco pesado",
+      "pose": "punch",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 5
+    },
+    {
+      "id": "kick_light",
+      "name": "Chute leve",
+      "pose": "kick",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 7
+    },
+    {
+      "id": "kick_medium",
+      "name": "Chute médio",
+      "pose": "kick",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 7
+    },
+    {
+      "id": "kick_heavy",
+      "name": "Chute pesado",
+      "pose": "spin",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 8
+    },
+    {
+      "id": "crouch_punch",
+      "name": "Soco agachado",
+      "pose": "low_punch",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 10
+    },
+    {
+      "id": "crouch_kick",
+      "name": "Chute agachado",
+      "pose": "sweep",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 11
+    },
+    {
+      "id": "uppercut",
+      "name": "Soco ascendente · Uppercut",
+      "pose": "uppercut",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 9
+    },
+    {
+      "id": "sweep",
+      "name": "Rasteira",
+      "pose": "sweep",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 11
+    },
+    {
+      "id": "elbow",
+      "name": "Cotovelada",
+      "pose": "elbow",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 12
+    },
+    {
+      "id": "knee",
+      "name": "Joelhada",
+      "pose": "knee",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 1
+    },
+    {
+      "id": "spin_punch",
+      "name": "Soco giratório",
+      "pose": "elbow",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 12
+    },
+    {
+      "id": "spin_kick",
+      "name": "Chute giratório",
+      "pose": "spin",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 8
+    },
+    {
+      "id": "air_punch_light",
+      "name": "Pulo + Soco leve",
+      "pose": "air_punch",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 2
+    },
+    {
+      "id": "air_punch_heavy",
+      "name": "Pulo + Soco pesado",
+      "pose": "air_punch",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 2
+    },
+    {
+      "id": "air_kick",
+      "name": "Pulo + Chute",
+      "pose": "air_kick",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 3
+    },
+    {
+      "id": "air_spin_kick",
+      "name": "Pulo + Chute giratório",
+      "pose": "spin",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 8
+    },
+    {
+      "id": "air_down_kick",
+      "name": "Pulo + Chute descendente",
+      "pose": "descend",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 4
+    },
+    {
+      "id": "air_down_punch",
+      "name": "Pulo + Soco descendente",
+      "pose": "air_punch",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 2
+    },
+    {
+      "id": "air_knee",
+      "name": "Pulo + Joelhada",
+      "pose": "knee",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 1
+    },
+    {
+      "id": "air_forward_kick",
+      "name": "Pulo para frente + Chute",
+      "pose": "air_kick",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 3
+    },
+    {
+      "id": "air_back_kick",
+      "name": "Pulo para trás + Chute",
+      "pose": "air_kick",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 3
+    },
+    {
+      "id": "air_grab",
+      "name": "Pulo + Agarrão aéreo",
+      "pose": "grab",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 9
+    },
+    {
+      "id": "forward_punch",
+      "name": "Frente + Soco",
+      "pose": "punch",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 5
+    },
+    {
+      "id": "forward_kick",
+      "name": "Frente + Chute",
+      "pose": "kick",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 7
+    },
+    {
+      "id": "back_punch",
+      "name": "Trás + Soco",
+      "pose": "elbow",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 12
+    },
+    {
+      "id": "back_kick",
+      "name": "Trás + Chute",
+      "pose": "spin",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 8
+    },
+    {
+      "id": "down_punch",
+      "name": "Baixo + Soco",
+      "pose": "low_punch",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 10
+    },
+    {
+      "id": "down_kick",
+      "name": "Baixo + Chute",
+      "pose": "sweep",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 11
+    },
+    {
+      "id": "run_punch",
+      "name": "Corrida + Soco",
+      "pose": "punch",
+      "file": "core-atlas-v1.png",
+      "frameOneBased": 5
+    },
+    {
+      "id": "run_kick",
+      "name": "Corrida + Chute",
+      "pose": "air_kick",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 3
+    },
+    {
+      "id": "run_shoulder",
+      "name": "Corrida + Ombro",
+      "pose": "shoulder",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 7
+    },
+    {
+      "id": "advance_grab",
+      "name": "Avanço + Agarrão",
+      "pose": "grab",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 9
+    },
+    {
+      "id": "slide_kick",
+      "name": "Deslizamento + Chute",
+      "pose": "slide",
+      "file": "advanced-atlas-v1.png",
+      "frameOneBased": 8
+    }
+  ]
+}

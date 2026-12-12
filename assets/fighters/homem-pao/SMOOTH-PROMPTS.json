@@ -1,0 +1,23 @@
+{
+  "tool": "ImageGen integrado",
+  "reference": "assets/fighters/homem-pao/core-atlas-v1.png",
+  "jobs": [
+    {
+      "id": "walk-atlas-v2",
+      "prompt": "Use case: stylized-concept. Asset type: production 2D fighting game sprite animation atlas. Reference is the EXACT existing HOMEM PÃO character in game's sprites: short stocky muscular humanoid entirely golden baked bread, narrow white eyes outlined black, round bread-fold head, huge braided bread arms, fists, thick legs, broad feet. Precisely preserve existing character design, proportions, thick ink lines, golden cel shading. No clothing, accessories, weapons, liquid, dripping, droplets, glow, effects, floor, cast shadow, lettering, borders or grid. Transparent RGBA background. Equal cells; one complete full-body figure per cell; 9% transparent margins. Every frame faces RIGHT in three-quarter side view, identical camera and head size; the feet contact baseline is identical throughout. These must be adjacent temporal frames of ONE animation rather than different poses. EXACTLY 8 frames in 4 columns by 2 rows, row-major. Seamlessly loopable walk cycle, ONE complete stride across 8 frames. Frame 1 left-leg contact forward, right leg back; 2 left-leg down weight transfer; 3 right-leg passing through, left leg supporting; 4 right-leg up swinging forward; 5 right-leg contact forward, left leg back; 6 right-leg down weight transfer; 7 left-leg passing through, right leg supporting; 8 left-leg up swinging forward leading back to frame1. Arms swing naturally opposite legs with fists half raised in combat ready walk. Subtle body rise and fall, same head size and body volume, never make character taller or thinner."
+    },
+    {
+      "id": "idle-atlas-v2",
+      "prompt": "Use case: stylized-concept. Asset type: production 2D fighting game sprite animation atlas. Reference is the EXACT existing HOMEM PÃO character in game's sprites: short stocky muscular humanoid entirely golden baked bread, narrow white eyes outlined black, round bread-fold head, huge braided bread arms, fists, thick legs, broad feet. Precisely preserve existing character design, proportions, thick ink lines, golden cel shading. No clothing, accessories, weapons, liquid, dripping, droplets, glow, effects, floor, cast shadow, lettering, borders or grid. Transparent RGBA background. Equal cells; one complete full-body figure per cell; 9% transparent margins. Every frame faces RIGHT in three-quarter side view, identical camera and head size; the feet contact baseline is identical throughout. These must be adjacent temporal frames of ONE animation rather than different poses. EXACTLY 8 frames in 4 columns by 2 rows, row-major. Fighting guard breathing cycle. Both bread fists raised, knees softly bent. Feet and head center stay at EXACT same horizontal positions across all 8 drawings. Frame1 neutral, 2 slight inhale, 3 intermediate inhale, 4 full inhale, 5 hold relaxed inhale, 6 intermediate exhale, 7 slight exhale, 8 neutral with a small natural eye blink. Breathing amplitude TINY (no more than 2% height), no stance changes or relocation, no large fist movement. Frame8 flows into frame1, same anatomy and size. Keep character proportions exactly those of first frame top-left reference."
+    },
+    {
+      "id": "idle-atlas-v3",
+      "reference": "idle-atlas-v2.png",
+      "prompt": "Use case: background-extraction. Edit the provided EIGHT-frame bread fighter guard atlas. Remove the entire light white gray background and all gray cast shadows around and below the characters. Set every pixel outside the character silhouettes to fully transparent alpha zero, including spaces between arms and body and between legs. Preserve all eight characters, art, eyes, outlines, positions, colors, framing and 4-column 2-row layout exactly. No redrawing, no shadow, no glow, no opaque background. Real transparent RGBA PNG."
+    }
+  ],
+  "active": [
+    "walk-atlas-v2.png",
+    "idle-atlas-v3.png"
+  ]
+}

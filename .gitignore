@@ -1,0 +1,7 @@
+.godot/
+tools/
+*.tmp
+.upload-github/
+.env
+.env.*
+!.env.example

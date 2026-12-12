@@ -1,0 +1,122 @@
+{
+  "status": "INTEGRATED_AFTER_USER_AUTHORIZATION",
+  "integrated": true,
+  "kind": "Source keyframes integrated with runtime alignment and liquid effect",
+  "icon": "selection-icon-v1.png",
+  "sheets": [
+    {
+      "file": "core-atlas-v1.png",
+      "title": "Guarda e golpes básicos",
+      "columns": 4,
+      "rows": 3,
+      "poses": [
+        "guard_neutral",
+        "guard_inhale",
+        "guard_exhale",
+        "guard_blink",
+        "punch_light",
+        "punch_heavy",
+        "kick_front",
+        "kick_roundhouse",
+        "uppercut",
+        "low_punch",
+        "sweep",
+        "elbow"
+      ]
+    },
+    {
+      "file": "movement-atlas-v1.png",
+      "title": "Movimentação",
+      "columns": 4,
+      "rows": 3,
+      "poses": [
+        "walk left foot forward",
+        "walk passing feet",
+        "walk right foot forward",
+        "walk opposite passing feet",
+        "run leaning forward",
+        "run opposite stride",
+        "jump anticipation crouch",
+        "jump rising tucked legs",
+        "jump apex arms guarding",
+        "jump descending feet down",
+        "landing knees bent",
+        "deep crouch holding guard"
+      ]
+    },
+    {
+      "file": "advanced-atlas-v1.png",
+      "title": "Combate avançado",
+      "columns": 4,
+      "rows": 3,
+      "poses": [
+        "knee",
+        "air_punch",
+        "air_kick",
+        "descend",
+        "air_knee",
+        "air_grab",
+        "shoulder",
+        "slide",
+        "grab_reach",
+        "grab_pull",
+        "throw",
+        "spin_punch"
+      ]
+    },
+    {
+      "file": "reactions-atlas-v1.png",
+      "title": "Defesa, dor e queda",
+      "columns": 4,
+      "rows": 3,
+      "poses": [
+        "block_high",
+        "block_high_hit",
+        "block_low",
+        "block_low_hit",
+        "hurt_head",
+        "hurt_body",
+        "hurt_legs",
+        "dizzy",
+        "fall_air",
+        "fall_impact",
+        "knockout",
+        "recover_kneel"
+      ]
+    },
+    {
+      "file": "special-atlas-v1.png",
+      "title": "Especial — Pancada de Forno",
+      "columns": 3,
+      "rows": 2,
+      "poses": [
+        "anticipation",
+        "raise_fists",
+        "slam",
+        "wave_launch",
+        "recover",
+        "impact_wave_effect"
+      ]
+    },
+    {
+      "file": "victory-atlas-v2.png",
+      "title": "Vitória",
+      "columns": 3,
+      "rows": 2,
+      "poses": [
+        "guard_relax",
+        "chest_proud",
+        "flex_raise",
+        "flex_hold",
+        "smile",
+        "final_pose"
+      ]
+    }
+  ],
+  "liquidEffect": false,
+  "activeAnimationFiles": [
+    "assets/fighters/homem-pao/idle-atlas-v3.png",
+    "assets/fighters/homem-pao/walk-atlas-v2.png"
+  ],
+  "animationNotes": "Eight drawings each for idle/walk; aligned feet and subtle continuous upper-body breathing. No liquid or drops."
+}
