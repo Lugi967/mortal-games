@@ -1,9 +1,6 @@
 name: Aceitar PRs automaticamente
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, edited]
-    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '7,22,37,52 * * * *'
