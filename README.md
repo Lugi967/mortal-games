@@ -1,4 +1,8 @@
-# Degustador da Noite — arena inicial
+# Mortal Games — Degustador da Noite
+
+[Repositório oficial](https://github.com/Lugi967/mortal-games) · [Baixar a versão mais recente](https://github.com/Lugi967/mortal-games/archive/refs/heads/main.zip) · [Como contribuir](CONTRIBUTING.md)
+
+Contribuições públicas por fork e PR são bem-vindas. Por decisão do proprietário, PRs prontos e sem conflito são incorporados automaticamente em `main`, sem revisão ou testes obrigatórios. Veja as condições em [CONTRIBUTING.md](CONTRIBUTING.md). No Windows, use **Atualizar e jogar.cmd** em uma cópia clonada para buscar a versão atual antes de abrir o jogo.
 
 Projeto nativo **Godot 4.5 ou posterior**, em 2D, com Degustador da Noite e Doug Xbox numa arena urbana com chão de cimento. Use **Jogar.cmd** para iniciar ou **Editar no Godot.cmd** para abrir no editor. Os atalhos usam a cópia local do Godot em `tools/`, incluída nesta máquina. Em outro computador, abra `project.godot` com Godot 4.5+ e pressione **F5**.
 
