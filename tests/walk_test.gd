@@ -33,8 +33,10 @@ func run() -> void:
 			check(absf((data["pivot"].y-(data["bounds"].end.y-2))*data["scale"]) < 0.1, "Pé alinhado ao chão: %d/%d" % [identity,frame])
 		var previous: float = fighter.walk_phase
 		fighter.advance(1.0/60.0,-1.0,false,false,false)
-		check(is_equal_approx(fighter.walk_phase,fposmod(previous-260.0/60.0/200.0,1.0)), "Recuo inverte a reprodução: %d" % identity)
+		check(is_equal_approx(fighter.walk_phase,fposmod(previous-260.0/60.0/180.0,1.0)), "Recuo inverte a reprodução: %d" % identity)
 		fighter.advance(0.01,0.0,false,false,false)
+		check(fighter.illustrated_pose() == "walk_stop", "Lutador freia antes da guarda: %d" % identity)
+		fighter.advance(0.13,0.0,false,false,false)
 		check(fighter.illustrated_pose() == "idle" and fighter.walk_frame == 0, "Parar volta à guarda: %d" % identity)
 		fighter.advance(0.05,1.0,false,true,false)
 		check(not fighter.is_walk_animating(), "Defesa interrompe caminhada: %d" % identity)

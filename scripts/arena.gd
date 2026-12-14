@@ -11,6 +11,8 @@ var show_boxes: bool = false
 var show_refs: bool = false
 var winner: String = ""
 var effects: Array[Dictionary] = []
+const HitEffects = preload("res://scripts/hit_effects.gd")
+var impact_serial: int = 0
 var elapsed: float = 0.0
 var cpu_clock: float = 0.0
 var cpu_guard: bool = false
@@ -49,6 +51,9 @@ const MAP_RIGHT: float = MAP_WIDTH-100.0
 const MAX_FIGHTER_DISTANCE: float = 900.0
 var world: Node2D
 var stage: Node2D
+var night_map: bool = true
+var street_props: Node2D
+var map_button: Button
 var camera_center: float = MAP_WIDTH*0.5
 var camera_zoom: float = 1.0
 const SpecialInput = preload("res://scripts/special_input.gd")
@@ -58,10 +63,12 @@ var special_projectiles = SpecialProjectiles.new()
 const VictorySequence = preload("res://scripts/victory_sequence.gd")
 var victory
 var victory_layer: CanvasLayer
+const GrappleEntry = preload("res://scripts/grapple_entry.gd")
+var entrance: Node2D
 
 func _ready() -> void:
 	stage = Node2D.new()
-	stage.set_script(preload("res://scripts/city_stage.gd"))
+	stage.set_script(preload("res://scripts/night_street.gd"))
 	stage.z_index = -2
 	add_child(stage)
 	if Engine.is_editor_hint():
@@ -77,6 +84,15 @@ func _ready() -> void:
 		fighter.reparent(world,false)
 		fighter.arena_left = MAP_LEFT
 		fighter.arena_right = MAP_RIGHT
+	street_props = Node2D.new()
+	street_props.set_script(preload("res://scripts/street_props.gd"))
+	street_props.arena = self
+	street_props.z_index = 2
+	world.add_child(street_props)
+	entrance = GrappleEntry.new()
+	entrance.name = "EntradaComGancho"
+	entrance.z_index = 0
+	world.add_child(entrance)
 	victory_layer = CanvasLayer.new()
 	victory_layer.layer = 1
 	add_child(victory_layer)
@@ -104,7 +120,7 @@ func _ready() -> void:
 	selector = Control.new()
 	selector.set_script(preload("res://scripts/character_select.gd"))
 	selection_layer.add_child(selector)
-	selector.fight_requested.connect(start_match)
+	selector.fight_requested.connect(start_match_intro)
 	selector.menu_requested.connect(open_main_menu)
 	main_menu = Control.new()
 	main_menu.set_script(preload("res://scripts/main_menu.gd"))
@@ -115,8 +131,9 @@ func _ready() -> void:
 	refresh_gamepads()
 	open_selection()
 	if "--arena" in OS.get_cmdline_user_args():
-		start_match(0, 1, false)
+		start_match_intro(0, 1, false)
 		if "--damage-preview" in OS.get_cmdline_user_args():
+			entrance.finish()
 			p1.receive_hit(24.0, -1.0, false)
 			p2.receive_hit(52.0, 1.0, false)
 			damage_delay = [0.6, 0.6]
@@ -258,6 +275,14 @@ func on_joy_connection_changed(device: int, connected: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if Engine.is_editor_hint():
 		return
+	if entrance.active and entrance.age > 0.2 and not paused and not show_moves and not show_refs:
+		var skip_key: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER,KEY_SPACE]
+		var skip_pad: bool = event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A
+		if skip_key or skip_pad:
+			entrance.finish()
+			pad_transition_delay = 0.18
+			get_viewport().set_input_as_handled()
+			return
 	if main_menu.visible:
 		if event is InputEventJoypadMotion:
 			main_menu.gamepad_axis(event.axis,event.axis_value)
@@ -290,14 +315,14 @@ func _input(event: InputEvent) -> void:
 			toggle_references()
 			get_viewport().set_input_as_handled()
 		elif not winner.is_empty() and event.button_index == JOY_BUTTON_A:
-			reset_match()
+			restart_match()
 			pad_transition_delay = 0.18
 			get_viewport().set_input_as_handled()
 		elif event.button_index == JOY_BUTTON_START:
 			if winner.is_empty():
 				toggle_pause()
 			else:
-				reset_match()
+				restart_match()
 			get_viewport().set_input_as_handled()
 		elif event.button_index == JOY_BUTTON_BACK:
 			open_selection()
@@ -319,7 +344,19 @@ func start_match(first: int, second: int, against_cpu: bool) -> void:
 	p2.show()
 	reset_match()
 
+func start_match_intro(first: int, second: int, against_cpu: bool) -> void:
+	start_match(first,second,against_cpu)
+	entrance.begin([p1,p2])
+	queue_redraw()
+
+func restart_match() -> void:
+	reset_match()
+	entrance.begin([p1,p2])
+	queue_redraw()
+
 func open_selection() -> void:
+	if is_instance_valid(entrance):
+		entrance.reset()
 	if is_instance_valid(main_menu):
 		main_menu.hide()
 	menu_ambient.show()
@@ -346,6 +383,16 @@ func toggle_moves() -> void:
 	queue_redraw()
 
 func demo_move(id: String) -> void:
+	if id == "special_wall":
+		show_moves = false
+		move_list.hide()
+		start_match(1,0,false)
+		p1.position.x = 1500
+		p2.position.x = 1910
+		p1.skill_charge = 100
+		p1.begin_special("wall",1)
+		update_camera(0.0,true)
+		return
 	if id == "special_bread":
 		show_moves = false
 		move_list.hide()
@@ -371,6 +418,16 @@ func demo_move(id: String) -> void:
 		return
 	if id == "victory_onix":
 		demo_victory()
+		return
+	if id == "special_bomb":
+		show_moves = false
+		move_list.hide()
+		start_match(0,1,false)
+		p1.position.x = 1500
+		p2.position.x = 1840
+		p1.skill_charge = ArenaFighter.SPECIAL_COST
+		p1.begin_special("bomb",1)
+		update_camera(0.0,true)
 		return
 	if id == "special_gun":
 		show_moves = false
@@ -437,7 +494,22 @@ func make_buttons() -> void:
 	add_button(bar, "FICHAS · F1", toggle_references)
 	cpu_button = add_button(bar, "CPU: SIM · C", toggle_cpu)
 	pause_button = add_button(bar, "PAUSAR · P", toggle_pause)
-	add_button(bar, "REINICIAR · R", reset_match)
+	add_button(bar, "REINICIAR · R", restart_match)
+	map_button = add_button(layer,"MAPA: RUA DA TORCIDA · F4",toggle_map)
+	map_button.position = Vector2(485,155)
+	map_button.size = Vector2(310,32)
+	map_button.tooltip_text = "Alternar entre Rua da Torcida e Arena Urbana. Reinicia a luta."
+
+func toggle_map() -> void:
+	night_map = not night_map
+	stage.free()
+	stage = Node2D.new()
+	stage.set_script(preload("res://scripts/night_street.gd") if night_map else preload("res://scripts/city_stage.gd"))
+	stage.z_index = -2
+	add_child(stage)
+	street_props.enabled = night_map
+	map_button.text = "MAPA: %s · F4" % ("RUA DA TORCIDA" if night_map else "ARENA URBANA")
+	reset_match()
 
 func make_status_panel() -> void:
 	# A mensagem fica acima dos sprites, em uma camada independente do mapa.
@@ -580,7 +652,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	match event.physical_keycode:
 		KEY_TAB: open_selection()
-		KEY_R: reset_match()
+		KEY_R: restart_match()
 		KEY_P: toggle_pause()
 		KEY_C: toggle_cpu()
 		KEY_F1: toggle_references()
@@ -588,6 +660,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F3:
 			show_boxes = not show_boxes
 			queue_redraw()
+		KEY_F4: toggle_map()
 		KEY_ESCAPE:
 			if show_refs:
 				toggle_references()
@@ -595,6 +668,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				toggle_pause()
 
 func reset_match() -> void:
+	if is_instance_valid(entrance):
+		entrance.reset()
 	if is_instance_valid(victory):
 		victory.reset()
 	special_projectiles.reset()
@@ -604,6 +679,10 @@ func reset_match() -> void:
 	p2.reset_at(Vector2(MAP_WIDTH*0.5+250.0, 560))
 	p1.facing = 1.0
 	p2.facing = -1.0
+	street_props.reset()
+	if night_map:
+		stage.age = 0.0
+		stage.courier_age = -1.0
 	winner = ""
 	paused = false
 	pause_button.text = "PAUSAR · P"
@@ -628,8 +707,22 @@ func reset_match() -> void:
 func _physics_process(dt: float) -> void:
 	if Engine.is_editor_hint() or choosing or paused or show_refs or show_moves:
 		return
+	if entrance.active and winner.is_empty():
+		p1.advance(dt,0,false,false,false)
+		p2.advance(dt,0,false,false,false)
+		if night_map:
+			street_props.age += dt
+			stage.age = street_props.age
+			stage.queue_redraw()
+		entrance.advance(dt)
+		if not entrance.active:
+			pad_transition_delay = 0.18
+		queue_redraw()
+		return
 	var previous_p1 := p1.position
 	var previous_p2 := p2.position
+	# O impacto continua a se abrir durante a pausa curta de acerto e termina após KO.
+	HitEffects.advance(effects,dt)
 	if not winner.is_empty():
 		begin_victory()
 		p1.advance(dt,0.0,false,false,false)
@@ -659,6 +752,7 @@ func _physics_process(dt: float) -> void:
 	else:
 		process_player(p2, "p2_", dt)
 	special_projectiles.update(self,dt)
+	street_props.update(dt)
 	separate_fighters()
 	limit_fighter_distance(previous_p1,previous_p2)
 	# Resolve os dois impactos a partir do mesmo instante, permitindo trocas.
@@ -668,10 +762,6 @@ func _physics_process(dt: float) -> void:
 		resolve_hit(p1, p2)
 	if hit2:
 		resolve_hit(p2, p1)
-	for i in range(effects.size() - 1, -1, -1):
-		effects[i]["life"] -= dt
-		if effects[i]["life"] <= 0.0:
-			effects.remove_at(i)
 	if p1.health <= 0.0 or p2.health <= 0.0:
 		if p1.health <= 0.0 and p2.health <= 0.0:
 			winner = "EMPATE"
@@ -687,10 +777,19 @@ func _physics_process(dt: float) -> void:
 func begin_victory() -> void:
 	if winner.is_empty() or not is_instance_valid(victory) or victory.active:
 		return
+	entrance.reset()
 	special_projectiles.reset()
+	street_props.barrels.clear()
+	p1.stop_barrel_pose()
+	p2.stop_barrel_pose()
+	street_props.delivery.clear()
+	street_props.debris.clear()
+	street_props.queue_redraw()
+	if night_map:
+		stage.courier_age = -1.0
 	p1.stop_sword()
 	p2.stop_sword()
-	effects.clear()
+	# Preservar o último impacto do nocaute; sua duração curta termina normalmente.
 	combo = 0
 	combo_time = 0.0
 	message_time = 0.0
@@ -735,35 +834,64 @@ func demo_victory() -> void:
 func process_player(fighter: ArenaFighter, prefix: String, dt: float) -> void:
 	var axis := Input.get_axis(prefix + "left", prefix + "right")
 	var duck := Input.is_action_pressed(prefix + "duck")
+	var carrying: bool = not street_props.held(fighter).is_empty()
+	var using_barrel := false
+	if Input.is_action_just_pressed(prefix+"grab") and street_props.available(fighter):
+		using_barrel = true
+		street_props.interact(fighter)
+	if carrying or using_barrel or not fighter.barrel_pose.is_empty():
+		fighter.running = false
+		fighter.advance(dt,axis*0.65,false,false,false)
+		return
 	var sword_pressed := fighter.identity == 1 and Input.is_action_just_pressed(prefix+"sword")
 	if sword_pressed:
 		if not fighter.toggle_sword():
 			hit_message = "ESPADA / PRECISA DE ENERGIA E ESTAR LIVRE"
 			message_time = 1.2
 	var buffer = special_inputs[0 if fighter == p1 else 1]
-	var command: Dictionary = buffer.update(dt,duck,axis)
-	var attempted := not command.is_empty() and fighter.identity in [0,2]
+	var command: Dictionary = buffer.update(dt,duck,axis,fighter.identity == 1 and Input.is_action_just_pressed(prefix+"kick"))
+	var bomb_chord := fighter.identity == 0 and Input.is_action_pressed(prefix+"jump") and Input.is_action_pressed(prefix+"punch_medium")
+	var bomb_pressed := bomb_chord and (Input.is_action_just_pressed(prefix+"jump") or Input.is_action_just_pressed(prefix+"punch_medium"))
+	if bomb_pressed:
+		command = {"kind":"bomb","direction":fighter.facing}
+	var attempted: bool = not command.is_empty() and (fighter.identity in [0,2] or (fighter.identity == 1 and command["kind"] == "wall"))
 	if attempted:
 		if not fighter.begin_special("bread" if fighter.identity == 2 else command["kind"],command["direction"]):
 			hit_message = "ESPECIAL / PRECISA DE 25% DE BARRA E ESTAR LIVRE"
 			message_time = 1.2
 	fighter.running = Input.is_action_pressed(prefix + "run")
-	fighter.advance(dt, axis, Input.is_action_just_pressed(prefix + "jump"), Input.is_action_pressed(prefix + "guard"), duck)
-	if sword_pressed or attempted or not fighter.special_kind.is_empty():
+	fighter.advance(dt, axis, Input.is_action_just_pressed(prefix + "jump") and not bomb_chord, Input.is_action_pressed(prefix + "guard"), duck)
+	if sword_pressed or attempted or bomb_chord or not fighter.special_kind.is_empty():
 		return
 	var buttons := {"punch":"punch_light", "punch_medium":"punch_medium", "punch_heavy":"punch_heavy", "kick":"kick_light", "kick_medium":"kick_medium", "kick_heavy":"kick_heavy", "grab":"grab"}
 	for action in buttons:
 		if Input.is_action_just_pressed(prefix + action):
 			var id := Moves.choose(buttons[action], axis * fighter.facing, duck, fighter.running, Input.is_action_pressed(prefix + "technique"), not fighter.grounded())
-			fighter.begin_attack(id)
+			fighter.request_attack(id)
 
 func advance_cpu(dt: float) -> void:
 	cpu_clock -= dt
 	var distance := absf(p1.position.x - p2.position.x)
+	if p2.barrel_pose == "throw":
+		p2.advance(dt,0,false,false,false)
+		return
+	if not street_props.held(p2).is_empty():
+		if distance > 180.0:
+			street_props.interact(p2)
+		p2.advance(dt,0,false,false,false)
+		return
 	if cpu_clock <= 0.0:
 		cpu_clock = randf_range(0.20, 0.42)
 		cpu_guard = distance < 220.0 and p1.attack_time > 0.0 and randf() < 0.5
 		cpu_move = p2.facing if distance > 150.0 else (-p2.facing if distance < 102.0 else 0.0)
+		if distance > 300.0 and street_props.enabled:
+			for barrel in street_props.barrels:
+				if barrel.state == "ground" and absf(barrel.at.x-p2.position.x) < 240.0:
+					cpu_move = signf(barrel.at.x-p2.position.x)
+					break
+		if distance > 230.0 and street_props.available(p2) and street_props.interact(p2):
+			p2.advance(dt,0,false,false,false)
+			return
 		if p2.identity == 0 and distance > 260.0 and randf() < 0.35:
 			p2.begin_special("gun",p2.facing)
 		if p2.identity == 2 and distance < 340.0 and randf() < 0.35:
@@ -823,13 +951,18 @@ func world_to_screen(at: Vector2) -> Vector2:
 func update_camera(_dt: float, _snap: bool = false) -> void:
 	if not is_instance_valid(world):
 		return
-	camera_zoom = 1.0
+	camera_zoom = 0.76 if night_map else 1.0
 	var half_view := 640.0/camera_zoom
 	var midpoint := (p1.position.x+p2.position.x)*0.5
 	camera_center = clampf(midpoint,half_view,MAP_WIDTH-half_view) if half_view < MAP_WIDTH*0.5 else MAP_WIDTH*0.5
 	world.scale = Vector2.ONE*camera_zoom
 	world.position = Vector2(640.0-camera_center*camera_zoom,560.0*(1.0-camera_zoom))
+	if is_instance_valid(entrance):
+		world.position.y += entrance.shake_y()
 	stage.progress = clampf((midpoint-MAP_LEFT)/(MAP_RIGHT-MAP_LEFT),0.0,1.0)
+	if night_map:
+		stage.view_center = camera_center
+		stage.view_zoom = camera_zoom
 	stage.queue_redraw()
 
 func resolve_hit(attacker: ArenaFighter, defender: ArenaFighter, special_definition: Dictionary = {}) -> bool:
@@ -837,6 +970,10 @@ func resolve_hit(attacker: ArenaFighter, defender: ArenaFighter, special_definit
 	var ability := bool(definition.get("special",false))
 	if not ability:
 		attacker.attack_connected = true
+	if special_projectiles.block_walls.blocks_hit(attacker,defender,definition):
+		hit_message = "MURO DE BLOCOS / GOLPE BARRADO"
+		message_time = 0.7
+		return true
 	var blocked := defender.blocks_move(definition)
 	var damage: float = definition["damage"]
 	var sword_hit := not ability and attacker.identity == 1 and attacker.sword_active and attacker.sword_summon_time <= 0.0
@@ -856,13 +993,24 @@ func resolve_hit(attacker: ArenaFighter, defender: ArenaFighter, special_definit
 		combo_owner = owner
 		combo_time = 1.4
 	hit_pause = 0.025 if blocked else (0.065 if damage >= 18.0 else 0.035)
+	if not ability and Moves.FLUID_LIGHT_TIMING.has(definition.get("id","")):
+		hit_pause = 0.018 if blocked else 0.025
+	elif not ability and Moves.FLUID_AIR_TIMING.has(definition.get("id","")):
+		hit_pause = 0.018 if blocked else (0.035 if damage >= 18.0 else 0.025)
 	hit_message = "DEFESA / IMPACTO REDUZIDO" if blocked else ("%s / %d DANO" % [definition["name"].to_upper(), damage])
 	if sword_hit and not blocked:
 		hit_message = "ESPADA DE ENERGIA / %.1f DANO (+10%%)" % damage
 	if blocked and defender.dizzy_time > 0.0:
 		hit_message = "4 BLOQUEIOS / DEFESA QUEBRADA / TONTO POR 2s"
 	message_time = 1.4
-	effects.append({"at": Vector2(defender.position.x - direction * 25,defender.hurt_rect().get_center().y if ability else attacker.hit_rect().get_center().y), "life": 0.22, "blocked": blocked})
+	var impact_y: float = defender.hurt_rect().get_center().y if ability else attacker.hit_rect().get_center().y
+	if definition.has("impact_at"): impact_y = definition["impact_at"].y
+	impact_y = clampf(impact_y,defender.hurt_rect().position.y+12.0,defender.hurt_rect().end.y-8.0)
+	var impact_at := Vector2(defender.position.x-direction*35.0,impact_y)
+	var style := "sword" if sword_hit else String(definition.get("impact_style","hit"))
+	impact_serial += 1
+	if effects.size() >= HitEffects.MAX_EFFECTS: effects.pop_front()
+	effects.append(HitEffects.create(impact_at,direction,blocked,damage,style,impact_serial))
 	return blocked
 
 func text_at(value: String, at: Vector2, size: int = 14, color: Color = Color("606d65")) -> void:
@@ -880,8 +1028,18 @@ func _draw() -> void:
 	var muted := Color("c2d5ec")
 	var amber := Color("b98237")
 	var green := Color("518e3e")
+	if is_instance_valid(entrance) and is_instance_valid(world):
+		entrance.draw_dust(self,world)
 	# HUD compacto e transparente: o cenário ocupa toda a tela.
-	text_at("ARENA URBANA", Vector2(32, 700), 15, dark)
+	text_at("RUA DA TORCIDA" if night_map else "ARENA URBANA", Vector2(32, 700), 15, dark)
+	if night_map and stage.courier_age < 0.0:
+		centered("BARRIS · P1: E  /  P2: N  /  XBOX: RS · PEGAR E ARREMESSAR", 213, 12, Color("ffd499"))
+	if is_instance_valid(entrance) and entrance.active:
+		if entrance.phase() == "fight":
+			centered("LUTEM!",260,27,Color("ffe1a0"))
+		else:
+			centered("ENTRADA · "+entrance.title(),610,14,Color("ffe1a0"))
+		centered("ENTER / A · PULAR ENTRADA",628,11,Color("cbd7e8"))
 	# Visão geral da arena de 3.840 unidades e posição real dos lutadores.
 	draw_line(Vector2(470,599),Vector2(810,599),Color("5b6472"),4.0,true)
 	for item in [[p1,amber],[p2,green]]:
@@ -913,14 +1071,7 @@ func _draw() -> void:
 			if fighter.active_hit():
 				draw_rect(fighter.hit_rect(), Color(0.95, 0.4, 0.1, 0.25))
 		draw_set_transform(Vector2.ZERO)
-	for effect in effects:
-		var at: Vector2 = world_to_screen(effect["at"])
-		var amount: float = effect["life"] / 0.22
-		var color := Color("80b8c2") if effect["blocked"] else Color("d69b43")
-		color.a = amount
-		for i in range(9):
-			var direction := Vector2.from_angle(i * TAU / 9.0)
-			draw_line(at + direction * (12.0 + 15.0 * (1.0 - amount)), at + direction * (33.0 + 24.0 * (1.0 - amount)), color, 3.0, true)
+	if is_instance_valid(world): HitEffects.draw(self,effects,world)
 
 func draw_hud(fighter: ArenaFighter, at: Vector2, number: String, name_text: String, subtitle: String, color: Color, index: int) -> void:
 	text_at(number, at, 12, color)
@@ -937,12 +1088,13 @@ func draw_hud(fighter: ArenaFighter, at: Vector2, number: String, name_text: Str
 		text_at("VIDA BAIXA",at+Vector2(330,36),10,Color("fff0b8"))
 	draw_skill_bar(fighter,at+Vector2(0,55))
 	if fighter.identity == 0:
-		text_at("↓ DEPOIS →/← · ANDAR ATIRANDO · CUSTO 25%",at+Vector2(0,90),10,Color("dfd4ff"))
+		text_at("A+Y BOMBA (2s) · ↓ DEPOIS →/← TIROS · 25%",at+Vector2(0,90),10,Color("dfd4ff"))
 	elif fighter.identity == 2:
 		text_at("↓ DEPOIS →/← · PANCADA DE FORNO · CUSTO 25%",at+Vector2(0,90),10,Color("ffd06a"))
 	else:
 		var sword_key := "Z" if index == 0 else "VÍRGULA"
 		text_at("RS / %s · ESPADA +10%% DANO · CONSUMO 10%%/s" % sword_key,at+Vector2(0,90),10,Color("b4f5ff"))
+		text_at("↓ ↓ B · MURO DE BLOCOS 3s · CUSTO 25%",at+Vector2(0,104),10,Color("b4f5ff"))
 
 func draw_skill_bar(fighter: ArenaFighter, at: Vector2) -> void:
 	var ready := fighter.skill_ready()
@@ -975,6 +1127,8 @@ func _process(dt: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	sync_status_panel()
+	map_button.visible = not choosing and not show_moves and not show_refs
+	street_props.visible = not choosing
 	if not choosing and not paused and not show_refs and not show_moves:
 		update_camera(dt)
 		update_health_bars(dt)

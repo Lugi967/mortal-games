@@ -29,6 +29,7 @@ func run() -> void:
 	check(arena.p1.position == before, "Escolha bloqueia movimento da arena")
 	arena.selector.set_choices(1, 0, true)
 	arena.selector.start_button.pressed.emit()
+	arena.entrance.finish()
 	check(not arena.choosing and not arena.selector.visible, "Botão começar entra na arena")
 	check(arena.p1.identity == 1 and arena.p2.identity == 0, "Doug pode ser P1 e Degustador o adversário")
 	check(arena.cpu and arena.p1.visible and arena.p2.visible, "Modo CPU ativado com modelos visíveis")

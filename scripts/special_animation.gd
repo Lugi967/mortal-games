@@ -1,9 +1,11 @@
 @tool
 extends RefCounted
 const GUN = preload("res://assets/fighters/degustador/walk-shoot-atlas-v2.png")
+const BOMB = preload("res://assets/fighters/degustador/point-bomb-atlas-v1.png")
 static var cache: Dictionary = {}
 
 static func frame_index(_kind: String, age: float) -> int:
+	if _kind == "bomb": return clampi(floori(age*10.0+0.00001),0,7)
 	var tick := floori(age*12.0+0.00001)
 	return posmod(tick,8)
 
@@ -13,7 +15,7 @@ static func frame_data(kind: String, frame: int) -> Dictionary:
 	return cache[kind][clampi(frame,0,7)]
 
 static func build_alignment(kind: String) -> void:
-	var texture: Texture2D = GUN
+	var texture: Texture2D = BOMB if kind == "bomb" else GUN
 	var image: Image = texture.get_image()
 	var columns := 4
 	var count := 8

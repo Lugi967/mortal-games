@@ -1,8 +1,14 @@
 extends RefCounted
 const BreadWaveVisual = preload("res://scripts/bread_wave_visual.gd")
 var wave_visual: Node2D
+var point_bombs = preload("res://scripts/point_bombs.gd").new()
+var block_walls = preload("res://scripts/block_wall.gd").new()
 
 func setup(world: Node2D) -> void:
+	block_walls.z_index = 3
+	world.add_child(block_walls)
+	point_bombs.z_index = 2
+	world.add_child(point_bombs)
 	wave_visual = BreadWaveVisual.new()
 	wave_visual.waves = waves
 	wave_visual.z_index = 1
@@ -15,6 +21,8 @@ var casings: Array[Dictionary] = []
 const FIRE_TIMES := [0.18,0.43,0.68]
 
 func reset() -> void:
+	block_walls.reset()
+	point_bombs.reset()
 	waves.clear()
 	if is_instance_valid(wave_visual): wave_visual.queue_redraw()
 	shots.clear()
@@ -22,6 +30,8 @@ func reset() -> void:
 	casings.clear()
 
 func update(arena: Node2D, dt: float) -> void:
+	block_walls.update(arena,dt)
+	point_bombs.update(arena,dt)
 	update_bread(arena,dt)
 	if is_instance_valid(wave_visual): wave_visual.queue_redraw()
 	for index in range(flashes.size()-1,-1,-1):
@@ -48,7 +58,10 @@ func update(arena: Node2D, dt: float) -> void:
 		var previous: Vector2 = shot["previous"]
 		shot["at"] += shot["velocity"]*dt
 		var at: Vector2 = shot["at"]
-		var definition := {"name":"Tiro em movimento","damage":20.0,"push":120.0,"lift":0.0,"down":false,"type":"mid","special":true,"direction":shot["direction"]}
+		if block_walls.blocks_segment(owner,previous,at):
+			shots.remove_at(index)
+			continue
+		var definition := {"impact_style":"bullet","impact_at":at,"name":"Tiro em movimento","damage":20.0,"push":120.0,"lift":0.0,"down":false,"type":"mid","special":true,"direction":shot["direction"]}
 		if target.can_receive_move(definition) and segment_hits_rect(previous,at,target.hurt_rect().grow(4.0)):
 			arena.resolve_hit(owner,target,definition)
 			shots.remove_at(index)
@@ -68,7 +81,7 @@ func update_bread(arena: Node2D, dt: float) -> void:
 		var old_x: float = wave["origin"].x+wave["direction"]*minf(300.0,wave["age"]*1200.0)
 		wave["age"] += dt
 		var new_x: float = wave["origin"].x+wave["direction"]*minf(300.0,wave["age"]*1200.0)
-		var definition := {"name":"Pancada de Forno","damage":45.0,"push":900.0,"lift":-200.0,"down":true,"type":"mid","special":true,"direction":wave["direction"]}
+		var definition := {"impact_style":"bread","impact_at":Vector2(new_x,wave["origin"].y-65),"name":"Pancada de Forno","damage":45.0,"push":900.0,"lift":-200.0,"down":true,"type":"mid","special":true,"direction":wave["direction"]}
 		var target: ArenaFighter = wave["target"]
 		if not wave["connected"] and target.can_receive_move(definition) and segment_hits_rect(Vector2(old_x,wave["origin"].y-65),Vector2(new_x,wave["origin"].y-65),target.hurt_rect().grow(8.0)):
 			arena.resolve_hit(wave["owner"],target,definition)

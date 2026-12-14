@@ -17,6 +17,8 @@ func run() -> void:
 	await process_frame
 	arena.set_physics_process(false)
 	arena.start_match(0,1,false)
+	if arena.night_map:
+		arena.toggle_map()
 	check(arena.MAP_WIDTH == 3840.0,"Mapa tem três larguras de tela")
 	check(arena.p1.get_parent() == arena.world and arena.p2.get_parent() == arena.world,"Lutadores compartilham o mundo móvel")
 	check(arena.stage.z_index < arena.world.z_index and arena.world.z_index < 0,"Cenário atrás dos lutadores, HUD à frente")

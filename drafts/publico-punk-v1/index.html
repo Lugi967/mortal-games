@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mortal Games — Estudos da torcida punk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a101c;color:#ecedf3;font:16px/1.5 system-ui,sans-serif}main{max-width:1440px;margin:auto;padding:40px 32px 70px}.eyebrow{color:#f5b95c;text-transform:uppercase;letter-spacing:.16em;font-size:12px;font-weight:700}h1{font-size:clamp(30px,4vw,52px);line-height:1.1;margin:12px 0}p{color:#aab5c7;max-width:850px}header{border-bottom:1px solid #293348;padding-bottom:24px}.badge{display:inline-block;border:1px solid #896b3c;background:#332b1e;color:#ffd792;padding:5px 12px;border-radius:25px;font-size:12px}.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:24px 0}button,select,input{font:inherit}button,select{background:#1c293e;border:1px solid #41516b;color:#f2f5fa;border-radius:7px;padding:8px 14px;cursor:pointer}button:hover,button:focus-visible{border-color:#e5ad59}label{color:#b9c5d8;font-size:14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.card{background:#121c2b;border:1px solid #2b394f;border-radius:12px;overflow:hidden}.card h2{font-size:21px;margin:20px 20px 5px}.card p{font-size:14px;margin:0 20px 12px}.pair{display:grid;grid-template-columns:1fr 1fr;background:#141c2b}.pose{background-image:url('punk-cheer-sheet-v1.png');background-repeat:no-repeat;background-size:600% 400%;aspect-ratio:1;image-rendering:auto}.frame-labels{display:flex;justify-content:space-around;color:#8f9eb4;font-size:11px;text-transform:uppercase;letter-spacing:.12em;margin:5px 0 18px}.swatches{display:flex;gap:6px;margin:0 20px 20px}.swatches i{width:23px;height:7px;background:var(--c);border-radius:3px}.sequence{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid #28354b;background:#141c2b}.sequence .pose{opacity:.7}.sequence .active{opacity:1;box-shadow:inset 0 -3px #efb65e}details{margin-top:30px;border:1px solid #2b394f;padding:18px;border-radius:9px}summary{cursor:pointer;color:#e7bd81}details img{width:100%;display:block;margin-top:15px}footer{margin-top:24px;font-size:13px;color:#8c9db5}.counter{font-variant-numeric:tabular-nums;color:#f2bf72;font-size:14px}a{color:#efbf78}@media(max-width:760px){main{padding:25px 16px}.grid{grid-template-columns:1fr}}
+</style>
+<main>
+<header><span class="eyebrow">Mortal Games · direção de arte</span><h1>Torcida punk</h1><span class="badge">PROPOSTA PARA AVALIAÇÃO · FORA DO JOGO</span><p>Quatro modelos de espectadores com couro, tachas, correntes e personalidades diferentes. Compare a pose inicial com o estudo de comemoração em seis quadros.</p></header>
+<div class="toolbar"><button id="play" aria-pressed="false">Pausar movimento</button><button id="next">Próximo quadro →</button><label>Velocidade <select id="speed"><option value="4">4 quadros/s</option><option value="6" selected>6 quadros/s</option><option value="8">8 quadros/s</option></select></label><span id="counter" class="counter">Quadro 1 / 6</span></div>
+<section class="grid" id="models" aria-label="Modelos propostos"></section>
+<details><summary>Ver prancha completa com todos os desenhos</summary><img src="punk-cheer-sheet-v1.png" alt="Quatro personagens punk, cada um em seis poses sequenciais de torcida"></details>
+<footer>Estudo visual de movimento por reprodução dos desenhos da prancha; ainda não é uma animação integrada ao Godot. Nenhum cenário, personagem ou script do jogo foi alterado nesta proposta. <a href="PROMPT.md">Prompt e notas da proposta</a>.</footer>
+</main>
+<script>
+const cast=[
+['01 · Moicano laranja','Porte robusto, jaqueta de couro com tachas, camiseta vinho e punhos erguidos.',['#c36935','#171d28','#832b39']],
+['02 · Punk violeta','Cabelo lateral raspado, jaqueta larga com forro vinho, jeans rasgados e botas.',['#8b56a1','#1b202b','#684055']],
+['03 · Espinhos verdes','Silhueta alta, sobretudo de couro, correntes e comemoração com braços alongados.',['#92ab46','#19202a','#6b7884']],
+['04 · Colete de aço','Porte musculoso, colete de couro, braceletes e calça cargo verde-oliva.',['#625d46','#1c222b','#a2acb4']]
+];
+let frame=0,playing=true,fps=6,last=0;
+const pos=(col,row)=>`${col*20}% ${row*100/3}%`;
+const models=document.querySelector('#models');
+cast.forEach(([name,description,colors],row)=>{
+ const card=document.createElement('article');card.className='card';
+ card.innerHTML=`<h2>${name}</h2><p>${description}</p><div class="swatches">${colors.map(c=>`<i style="--c:${c}"></i>`).join('')}</div><div class="pair"><div role="img" aria-label="Pose inicial: ${name}" class="pose" style="background-position:${pos(0,row)}"></div><div role="img" aria-label="Estudo animado: ${name}" class="pose animated" data-row="${row}"></div></div><div class="frame-labels"><span>Modelo · pose inicial</span><span>Estudo de movimento</span></div><div class="sequence">${Array.from({length:6},(_,col)=>`<div class="pose mini" data-col="${col}" style="background-position:${pos(col,row)}" title="Quadro ${col+1}"></div>`).join('')}</div>`;
+ models.append(card);
+});
+function draw(){document.querySelectorAll('.animated').forEach(e=>e.style.backgroundPosition=pos(frame,Number(e.dataset.row)));document.querySelectorAll('.mini').forEach(e=>e.classList.toggle('active',Number(e.dataset.col)===frame));document.querySelector('#counter').textContent=`Quadro ${frame+1} / 6`;}
+function syncButton(){document.querySelector('#play').textContent=playing?'Pausar movimento':'Reproduzir movimento';document.querySelector('#play').setAttribute('aria-pressed',String(!playing));}
+document.querySelector('#play').onclick=()=>{playing=!playing;syncButton();};
+document.querySelector('#next').onclick=()=>{playing=false;frame=(frame+1)%6;syncButton();draw();};
+document.querySelector('#speed').onchange=e=>fps=Number(e.target.value);
+document.querySelectorAll('.mini').forEach(e=>e.onclick=()=>{playing=false;frame=Number(e.dataset.col);syncButton();draw();});
+function tick(time){if(time-last>=1000/fps){if(playing){frame=(frame+1)%6;draw();}last=time;}requestAnimationFrame(tick);}
+const sheet=new Image();sheet.onload=()=>{document.querySelectorAll('.pose').forEach(e=>e.style.aspectRatio=String((sheet.naturalWidth/6)/(sheet.naturalHeight/4)));};sheet.src='punk-cheer-sheet-v1.png';draw();requestAnimationFrame(tick);
+</script>
+</html>

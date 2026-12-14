@@ -5,14 +5,16 @@ var clock: float = 0.0
 var down_at: float = -10.0
 var previous_down: bool = false
 var previous_axis: float = 0.0
+var double_down_at: float = -10.0
 
 func reset() -> void:
 	clock = 0.0
 	down_at = -10.0
+	double_down_at = -10.0
 	previous_down = false
 	previous_axis = 0.0
 
-func update(dt: float, down: bool, axis: float) -> Dictionary:
+func update(dt: float, down: bool, axis: float, wall_button: bool = false) -> Dictionary:
 	clock += dt
 	var result := {}
 	var down_edge := down and not previous_down
@@ -22,7 +24,15 @@ func update(dt: float, down: bool, axis: float) -> Dictionary:
 		result = {"kind":"gun","direction":direction}
 		down_at = -10.0
 	if down_edge:
+		if clock-down_at <= WINDOW:
+			double_down_at = clock
 		down_at = clock
+	if wall_button:
+		if clock-double_down_at <= WINDOW:
+			result = {"kind":"wall","direction":0.0}
+		# Uma tentativa consome a sequência, inclusive sem energia.
+		double_down_at = -10.0
+		down_at = -10.0
 	previous_down = down
 	previous_axis = direction
 	return result

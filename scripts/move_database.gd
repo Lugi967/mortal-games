@@ -41,11 +41,38 @@ const SPECS := [
 	["slide_kick","Deslizamento + Chute",2,"slide",18,0.20,0.24,0.34,235,-65,970,-140,true,620,"low"],
 ]
 
-static func get_move(id: String) -> Dictionary:
+const FLUID_LIGHT_TIMING := {
+	"punch_light":Vector4(0.08,0.08,0.12,220.0),
+	"kick_light":Vector4(0.10,0.10,0.18,360.0),
+	"forward_punch":Vector4(0.10,0.10,0.16,340.0),
+	"forward_kick":Vector4(0.12,0.13,0.20,550.0),
+}
+
+const FLUID_AIR_TIMING := {
+	"air_punch_light":Vector4(0.07,0.16,0.12,320.0),
+	"air_punch_heavy":Vector4(0.13,0.18,0.20,680.0),
+	"air_kick":Vector4(0.09,0.18,0.14,440.0),
+	"air_forward_kick":Vector4(0.10,0.18,0.17,600.0),
+	"air_back_kick":Vector4(0.09,0.18,0.15,420.0),
+	"air_spin_kick":Vector4(0.17,0.22,0.21,850.0),
+	"air_down_kick":Vector4(0.13,0.20,0.23,720.0),
+	"air_down_punch":Vector4(0.13,0.18,0.21,650.0),
+	"air_knee":Vector4(0.10,0.16,0.18,520.0),
+}
+
+static func get_move(id: String, identity: int = -1) -> Dictionary:
 	var key := "punch_light" if id == "punch" else ("kick_light" if id == "kick" else id)
 	for row in SPECS:
 		if row[0] == key:
-			return {"id":row[0],"name":row[1],"group":row[2],"pose":row[3],"damage":float(row[4]),"startup":float(row[5]),"active":float(row[6]),"recovery":float(row[7]),"reach":float(row[8]),"height":float(row[9]),"push":float(row[10]),"lift":float(row[11]),"down":row[12],"dash":float(row[13]),"type":row[14]}
+			var definition := {"id":row[0],"name":row[1],"group":row[2],"pose":row[3],"damage":float(row[4]),"startup":float(row[5]),"active":float(row[6]),"recovery":float(row[7]),"reach":float(row[8]),"height":float(row[9]),"push":float(row[10]),"lift":float(row[11]),"down":row[12],"dash":float(row[13]),"type":row[14]}
+			if identity in [0,1,2] and (FLUID_LIGHT_TIMING.has(key) or FLUID_AIR_TIMING.has(key)):
+				var timing: Vector4 = FLUID_LIGHT_TIMING[key] if FLUID_LIGHT_TIMING.has(key) else FLUID_AIR_TIMING[key]
+				definition.startup = timing.x
+				definition.active = timing.y
+				definition.recovery = timing.z
+				definition.push = timing.w
+				definition["cooldown_extra"] = 0.02
+			return definition
 	return {}
 
 static func choose(button: String, direction: float, duck: bool, running: bool, technique: bool, airborne: bool) -> String:

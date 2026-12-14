@@ -8,7 +8,10 @@ extends Node2D
 @export_enum("Degustador", "Doug Xbox", "Homem Pão") var identity: int = 0:
 	set(value):
 		identity = value
-		if is_node_ready(): configure_art_material()
+		if is_node_ready():
+			configure_art_material()
+			BarrelAnimation.frame_data(identity,2)
+			RivalMotion.prewarm(identity)
 		queue_redraw()
 @export var facing: float = 1.0:
 	set(value):
@@ -49,6 +52,10 @@ const FLOOR_Y: float = 560.0
 const GRAVITY: float = 1550.0
 const INK: Color = Color("151a22")
 const BreadArt = preload("res://scripts/bread_art.gd")
+const BarrelAnimation = preload("res://scripts/barrel_animation.gd")
+const DegMotion = preload("res://scripts/degustador_motion.gd")
+const DegAirMotion = preload("res://scripts/degustador_air_motion.gd")
+const RivalMotion = preload("res://scripts/rival_motion.gd")
 const WalkCycle = preload("res://scripts/walk_cycle.gd")
 const FallAnimation = preload("res://scripts/fall_animation.gd")
 const CrouchAnimation = preload("res://scripts/crouch_animation.gd")
@@ -76,6 +83,12 @@ var clock: float = 0.0
 var attack: String = ""
 var attack_time: float = 0.0
 var attack_duration: float = 0.0
+const BARREL_PICKUP_DURATION := 0.24
+const BARREL_RELEASE_TIME := 0.24
+const BARREL_THROW_DURATION := 0.56
+var barrel_pose: String = ""
+var barrel_pose_age: float = 0.0
+var barrel_facing: float = 1.0
 var attack_connected: bool = false
 var stun: float = 0.0
 var flash: float = 0.0
@@ -84,6 +97,12 @@ var crouch: bool = false
 var knocked_out: bool = false
 var walking: bool = false
 var cooldown: float = 0.0
+const INPUT_BUFFER := 0.12
+var pending_attack: String = ""
+var pending_attack_time: float = 0.0
+var walk_start_age: float = 999.0
+var walk_stop_age: float = 999.0
+var walk_visual_lean: float = 0.0
 var move: Dictionary = {}
 var down_time: float = 0.0
 var juggle_count: int = 0
@@ -138,6 +157,8 @@ func configure_art_material() -> void:
 
 func _ready() -> void:
 	configure_art_material()
+	BarrelAnimation.frame_data(identity,2)
+	RivalMotion.prewarm(identity)
 	if identity == 2:
 		for sheet in BreadArt.TEXTURES: BreadArt.frame_data(sheet,0)
 		return
@@ -151,11 +172,18 @@ func _ready() -> void:
 	DizzyAnimation.frame_data(identity,0)
 	if identity == 0:
 		SpecialAnimation.frame_data("gun",0)
+		for kind in ["punch","kick","walk"]: DegMotion.frame_data(kind,0)
+		DegAirMotion.prewarm()
 	else:
 		SwordAnimation.frame_data("summon",0)
 		SwordAnimation.frame_data("combat",0)
 
 func reset_at(at: Vector2) -> void:
+	clear_attack_buffer()
+	walk_start_age = 999.0
+	walk_stop_age = 999.0
+	walk_visual_lean = 0.0
+	stop_barrel_pose()
 	position = at
 	velocity = Vector2.ZERO
 	health = MAX_HEALTH
@@ -206,6 +234,21 @@ func reset_at(at: Vector2) -> void:
 func grounded() -> bool:
 	return position.y >= FLOOR_Y - 0.5
 
+func start_barrel_pose(kind: String) -> void:
+	clear_attack_buffer()
+	barrel_pose = kind
+	barrel_pose_age = 0.0
+	barrel_facing = facing
+	guard = false
+	crouch = false
+	crouch_time = 0.0
+	queue_redraw()
+
+func stop_barrel_pose() -> void:
+	barrel_pose = ""
+	barrel_pose_age = 0.0
+	queue_redraw()
+
 func gain_skill_from_damage(damage: float) -> void:
 	skill_charge = clampf(skill_charge+maxf(0.0,damage)*MAX_SKILL_CHARGE/DAMAGE_FOR_FULL_SKILL,0.0,MAX_SKILL_CHARGE)
 
@@ -213,6 +256,8 @@ func skill_ready() -> bool:
 	return skill_charge >= MAX_SKILL_CHARGE
 
 func toggle_sword() -> bool:
+	if not barrel_pose.is_empty():
+		return false
 	if identity != 1:
 		return false
 	if sword_active:
@@ -240,9 +285,11 @@ func stop_sword() -> void:
 	queue_redraw()
 
 func begin_attack(kind: String) -> bool:
+	if not barrel_pose.is_empty():
+		return false
 	if sword_summon_time > 0.0 or not special_kind.is_empty() or knocked_out or dizzy_time > 0.0 or down_time > 0.0 or stun > 0.0 or attack_time > 0.0 or cooldown > 0.0 or guard:
 		return false
-	var definition: Dictionary = Moves.get_move(kind)
+	var definition: Dictionary = Moves.get_move(kind,identity)
 	if definition.is_empty():
 		return false
 	if int(definition["group"]) == 1 and grounded():
@@ -250,26 +297,62 @@ func begin_attack(kind: String) -> bool:
 	if int(definition["group"]) != 1 and not grounded():
 		return false
 	move = definition
+	clear_attack_buffer()
 	attack = kind
 	attack_facing = facing
 	last_move_name = move["name"]
 	attack_duration = move["startup"] + move["active"] + move["recovery"]
 	attack_time = attack_duration
 	attack_connected = false
-	cooldown = attack_duration + 0.06
+	cooldown = attack_duration + float(move.get("cooldown_extra",0.06))
 	guard = false
 	crouch = move["pose"] in ["low_punch", "sweep", "slide"]
 	crouch_time = CrouchAnimation.DURATION if crouch else 0.0
 	return true
 
+func clear_attack_buffer() -> void:
+	pending_attack = ""
+	pending_attack_time = 0.0
+
+func request_attack(kind: String) -> bool:
+	if begin_attack(kind):
+		return true
+	if not attack_matches_surface(kind) or not barrel_pose.is_empty() or not special_kind.is_empty() or guard or crouch or stun > 0 or down_time > 0 or dizzy_time > 0 or knocked_out:
+		return false
+	var remaining := maxf(attack_time,cooldown)
+	if remaining <= 0 or remaining > INPUT_BUFFER or Moves.get_move(kind,identity).is_empty():
+		return false
+	pending_attack = kind
+	pending_attack_time = INPUT_BUFFER+1.0/60.0
+	return true
+
+func attack_matches_surface(kind: String) -> bool:
+	var definition: Dictionary = Moves.get_move(kind,identity)
+	return not definition.is_empty() and (int(definition["group"]) == 1) == (not grounded())
+
+func advance_attack_buffer(dt: float) -> void:
+	if pending_attack.is_empty():
+		return
+	pending_attack_time = maxf(0,pending_attack_time-dt)
+	if pending_attack_time <= 0 or not attack_matches_surface(pending_attack) or guard or crouch or stun > 0 or down_time > 0 or dizzy_time > 0 or knocked_out or not barrel_pose.is_empty() or not special_kind.is_empty():
+		clear_attack_buffer()
+		return
+	if attack_time <= 0 and cooldown <= 0:
+		var requested := pending_attack
+		clear_attack_buffer()
+		begin_attack(requested)
+
 func begin_special(kind: String, direction: float = 0.0) -> bool:
-	if not ((identity == 0 and kind == "gun") or (identity == 2 and kind == "bread")) or skill_charge < SPECIAL_COST:
+	if not barrel_pose.is_empty():
+		return false
+	if not ((identity == 0 and kind in ["gun","bomb"]) or (identity == 1 and kind == "wall") or (identity == 2 and kind == "bread")) or skill_charge < SPECIAL_COST:
 		return false
 	if not special_kind.is_empty() or knocked_out or dizzy_time > 0.0 or down_time > 0.0 or stun > 0.0 or attack_time > 0.0 or cooldown > 0.0 or guard:
 		return false
 	if not grounded():
 		return false
 	skill_charge -= SPECIAL_COST
+	clear_attack_buffer()
 	special_kind = kind
 	special_age = 0.0
 	special_direction = signf(direction) if absf(direction) > 0.1 else facing
@@ -285,7 +368,8 @@ func begin_special(kind: String, direction: float = 0.0) -> bool:
 	crouch_time = 0.0
 	landing_time = 0.0
 	jumping = false
-	last_move_name = "Pancada de Forno" if kind == "bread" else "Andar atirando"
+	last_move_name = "Bomba de ponto" if kind == "bomb" else ("Pancada de Forno" if kind == "bread" else "Andar atirando")
+	if kind == "wall": last_move_name = "Muro de blocos"
 	queue_redraw()
 	return true
 
@@ -296,6 +380,24 @@ func cancel_special() -> void:
 	special_flash = 0.0
 
 func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) -> void:
+	var had_walk_pose := is_walk_animating()
+	if jump or blocking or ducking:
+		clear_attack_buffer()
+	if not barrel_pose.is_empty():
+		barrel_pose_age += dt
+		if stun > 0.0 or down_time > 0.0 or knocked_out or dizzy_time > 0.0:
+			stop_barrel_pose()
+		elif barrel_pose == "pickup" and barrel_pose_age >= BARREL_PICKUP_DURATION:
+			start_barrel_pose("carry")
+		elif barrel_pose == "throw" and barrel_pose_age >= BARREL_THROW_DURATION:
+			stop_barrel_pose()
+		if not barrel_pose.is_empty():
+			jump = false
+			blocking = false
+			ducking = false
+			running = false
+			if barrel_pose != "carry":
+				axis = 0.0
 	var previous_x := position.x
 	block_held = blocking
 	if not blocking:
@@ -320,7 +422,9 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 	special_flash = maxf(0.0,special_flash-dt)
 	if not special_kind.is_empty():
 		special_age += dt
-		if (special_kind == "bread" and special_age >= 0.85) or (special_kind == "gun" and special_age >= 1.05 and special_shots >= 3):
+		if special_kind == "wall" and special_age >= 0.85 and special_shots >= 1:
+			cancel_special()
+		if (special_kind == "bomb" and special_age >= 0.80 and special_shots >= 1) or (special_kind == "bread" and special_age >= 0.85) or (special_kind == "gun" and special_age >= 1.05 and special_shots >= 3):
 			cancel_special()
 	hurt_age += dt
 	block_age += dt
@@ -354,7 +458,16 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 		velocity.x = 175.0*(axis if absf(axis) > 0.1 else special_direction)
 	elif attack_time > 0.0 and not move.is_empty():
 		var elapsed := attack_duration - attack_time
-		velocity.x = attack_facing * float(move["dash"]) if elapsed < float(move["startup"]) + float(move["active"]) else move_toward(velocity.x,0.0,dt*1200.0)
+		if int(move["group"]) == 1 and not grounded():
+			# Golpes no ar conservam o impulso do salto em vez de frear instantaneamente.
+			var air_target := axis*speed if absf(axis) > 0.1 else velocity.x
+			if float(move["dash"]) != 0.0 and elapsed < float(move["startup"])+float(move["active"]):
+				air_target = attack_facing*float(move["dash"])
+			velocity.x = move_toward(velocity.x,air_target,dt*900.0)
+		else:
+			velocity.x = attack_facing * float(move["dash"]) if elapsed < float(move["startup"]) + float(move["active"]) else move_toward(velocity.x,0.0,dt*1200.0)
+	elif jumping and not grounded():
+		velocity.x = move_toward(velocity.x,axis*speed,dt*900.0) if absf(axis) > 0.1 else move_toward(velocity.x,0.0,dt*80.0)
 	else:
 		velocity.x = axis * speed * (1.8 if running else 1.0) if walking else 0.0
 	if jump and grounded() and free and special_kind.is_empty() and attack_time <= 0.0 and not guard and not crouch:
@@ -364,6 +477,8 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 		jump_kind = 0 if absf(axis) <= 0.1 else (1 if axis*facing > 0.0 else 2)
 		jump_facing = facing
 		landing_time = 0.0
+		if jump_kind == 2:
+			velocity.x = -jump_facing*320.0
 	velocity.y += GRAVITY * dt
 	position += velocity * dt
 	if position.x < arena_left or position.x > arena_right:
@@ -376,6 +491,11 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 		if jumping:
 			jumping = false
 			landing_time = JumpAnimation.LANDING_TIME if free and not falling else 0.0
+		if attack_time > 0.0 and int(move.get("group",-1)) == 1:
+			# Ao tocar o chão, o golpe aéreo termina sem deixar colisão invisível.
+			attack_time = 0.0
+			cooldown = minf(cooldown,0.08)
+			clear_attack_buffer()
 	else:
 		crouch_time = 0.0
 	if falling:
@@ -389,7 +509,7 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 			ground_age = 0.0
 	if is_walk_animating():
 		var direction := 1.0 if velocity.x*facing >= 0.0 else -1.0
-		var stride_length := 256.0 if running else 200.0
+		var stride_length := 240.0 if running else 180.0
 		walk_phase = fposmod(walk_phase + absf(position.x-previous_x)/stride_length*direction,1.0)
 		walk_frame = mini(7,floori(walk_phase*8.0))
 	else:
@@ -399,6 +519,19 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 		idle_age += dt
 	else:
 		idle_age = 0.0
+	walk_start_age += dt
+	walk_stop_age += dt
+	var has_walk_pose := is_walk_animating()
+	if has_walk_pose and not had_walk_pose:
+		walk_start_age = 0.0
+		walk_stop_age = 999.0
+	elif had_walk_pose and not has_walk_pose and free and grounded() and attack_time <= 0 and special_kind.is_empty() and barrel_pose.is_empty() and not guard and not crouch:
+		walk_stop_age = 0.0
+	if not free or attack_time > 0 or not barrel_pose.is_empty():
+		walk_stop_age = 999.0
+	var target_lean := clampf(velocity.x/speed,-1,1)*0.028 if has_walk_pose else 0.0
+	walk_visual_lean = move_toward(walk_visual_lean,target_lean,dt*0.35)
+	advance_attack_buffer(dt)
 	queue_redraw()
 
 func is_idle_animating() -> bool:
@@ -435,6 +568,8 @@ func hurt_rect() -> Rect2:
 	return Rect2(position+Vector2(-40.0,-height),Vector2(80.0,height))
 
 func receive_hit(damage: float, direction: float, blocked: bool, force: float = 420.0, lift: float = 0.0, knockdown: bool = false, hit_kind: String = "high") -> void:
+	clear_attack_buffer()
+	stop_barrel_pose()
 	if dizzy_time > 0.0:
 		# O golpe encerra a tontura e recebe a reação normal, com dano completo.
 		blocked = false
@@ -606,16 +741,32 @@ func illustrated_pose() -> String:
 		return "jump"
 	if guard or (block_age < 4.0/24.0 and not knocked_out):
 		return "block"
+	if jump_kind == 2 and landing_time > 0.0 and attack_time <= 0.0 and not crouch:
+		return "jump"
 	if landing_time > 0.0 and attack_time <= 0.0 and not walking and not guard and not crouch:
 		return "jump"
 	if crouch_time > 0.0 and grounded() and attack_time <= 0.0:
 		return "crouch"
 	if is_walk_animating():
 		return "walk"
+	if walk_stop_age < 0.12 and attack_time <= 0.0 and grounded():
+		return "walk_stop"
 	return "idle"
 
 func draw_illustrated() -> void:
 	var pose := illustrated_pose()
+	if identity == 0 and attack_time > 0.0 and DegAirMotion.supports(move.get("id","")) and not is_hurt_animating() and not falling and dizzy_time <= 0.0:
+		DegAirMotion.draw_attack(self,move,attack_duration-attack_time)
+		return
+	if identity == 0 and pose == "jump" and jump_kind == 2:
+		DegAirMotion.draw_back_jump(self,jump_age,velocity.y,grounded(),landing_time)
+		return
+	if identity == 0 and attack_time > 0.0 and DegMotion.supports(move.get("id","")) and not is_hurt_animating() and not falling and dizzy_time <= 0.0:
+		DegMotion.draw_frame(self,"punch" if "punch" in move["id"] else "kick",DegMotion.frame_index(move,attack_duration-attack_time))
+		return
+	if identity == 0 and pose in ["walk","walk_stop"]:
+		DegMotion.draw_frame(self,"walk",DegMotion.walk_index(walk_start_age,walk_stop_age,walk_phase,pose == "walk_stop"))
+		return
 	if pose in ["sword_summon","sword"]:
 		var summoning := pose == "sword_summon"
 		var frame := SwordAnimation.summon_frame(sword_summon_time) if summoning else SwordAnimation.combat_frame(self)
@@ -628,11 +779,19 @@ func draw_illustrated() -> void:
 			draw_arc(Vector2(70,-210),84.0,-PI*0.65,PI*0.18,22,Color(0.3,0.85,1.0,0.8),3.0,true)
 		return
 	if pose == "special":
+		if special_kind == "wall":
+			# Doug recolhe o braço, coloca o bloco e volta à postura de luta.
+			var frame := clampi(floori(special_age*10.0),0,7)
+			RivalMotion.draw(self,1,{"sheet":"ground","frame":frame})
+			if special_age < 0.50:
+				var reach := clampf(special_age/0.40,0.0,1.0)
+				preload("res://scripts/block_wall.gd").draw_block(self,Vector2(55+reach*135,-250),32,0,1.0)
+			return
 		var data: Dictionary = SpecialAnimation.frame_data(special_kind,SpecialAnimation.frame_index(special_kind,special_age))
 		var region: Rect2 = data["region"]
 		var factor: float = data["scale"]
 		var pivot: Vector2 = data["pivot"]
-		var texture: Texture2D = SpecialAnimation.GUN
+		var texture: Texture2D = SpecialAnimation.BOMB if special_kind == "bomb" else SpecialAnimation.GUN
 		draw_texture_rect_region(texture,Rect2(-pivot*factor,region.size*factor),region)
 		return
 	if pose == "dizzy":
@@ -722,6 +881,20 @@ func _draw() -> void:
 	var shadow_scale := clampf(1.0 - (FLOOR_Y - position.y) / 650.0, 0.35, 1.0)
 	draw_set_transform(Vector2(0, FLOOR_Y - position.y))
 	oval(Vector2(0, 6), Vector2(75, 10) * shadow_scale, Color(0.1, 0.15, 0.17, 0.10), false)
+	if not barrel_pose.is_empty() and stun <= 0.0 and down_time <= 0.0 and not knocked_out:
+		if identity == 2 and material is ShaderMaterial:
+			material.set_shader_parameter("motion_amount",0.0)
+		var direction := barrel_facing if barrel_pose == "throw" else facing
+		draw_set_transform(Vector2.ZERO,0.0,Vector2(direction,1.0))
+		BarrelAnimation.draw(self,identity,barrel_pose,barrel_pose_age,walking)
+		return
+	var fluid_state := RivalMotion.animation_for(self)
+	if not fluid_state.is_empty():
+		if identity == 2 and material is ShaderMaterial:
+			material.set_shader_parameter("motion_amount",0.0)
+		draw_set_transform(Vector2.ZERO,fluid_state["lean"],Vector2(fluid_state["direction"],1.0))
+		RivalMotion.draw(self,identity,fluid_state)
+		return
 	if identity == 2:
 		var direction := facing
 		if not special_kind.is_empty(): direction = special_facing
@@ -746,14 +919,17 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO,0.0,Vector2(hurt_facing,1.0))
 	elif falling and use_illustrated_art:
 		draw_set_transform(Vector2.ZERO,0.0,Vector2(fall_facing,1.0))
+	elif use_illustrated_art and identity == 0 and attack_time > 0.0 and (DegMotion.supports(move.get("id","")) or DegAirMotion.supports(move.get("id",""))):
+		draw_set_transform(Vector2.ZERO,0.0,Vector2(attack_facing,1.0))
+	elif use_illustrated_art and identity == 0 and illustrated_pose() in ["walk","walk_stop"]:
+		draw_set_transform(Vector2.ZERO,walk_visual_lean,Vector2(facing,1.0))
 	elif use_illustrated_art and illustrated_pose() == "block":
 		draw_set_transform(Vector2.ZERO,0.0,Vector2(block_facing if block_age < 4.0/24.0 else facing,1.0))
 	elif use_illustrated_art and illustrated_pose() in ["sword_summon","sword"]:
 		draw_set_transform(Vector2.ZERO,0.0,Vector2(facing,1.0))
 	elif use_illustrated_art and illustrated_pose() == "jump":
-		# A última linha do Degustador foi desenhada olhando para a esquerda.
-		var art_direction := -1.0 if identity == 0 and jump_kind == 2 else 1.0
-		draw_set_transform(Vector2.ZERO,0.0,Vector2(jump_facing*art_direction,1.0))
+		# O novo recuo olha para o adversário; não precisa inverter a arte.
+		draw_set_transform(Vector2.ZERO,0.0,Vector2(jump_facing,1.0))
 	elif use_illustrated_art and illustrated_pose() == "crouch":
 		draw_set_transform(Vector2.ZERO,0.0,Vector2(facing,1.0))
 	elif knocked_out or down_time > 0.0:

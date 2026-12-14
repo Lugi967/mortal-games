@@ -75,7 +75,7 @@ func _ready() -> void:
 	special_heading.add_theme_font_size_override("font_size",20)
 	special_heading.add_theme_color_override("font_color",Color("674798"))
 	rows.add_child(special_heading)
-	for entry in [["special_gun","Andar atirando  |  ↓ depois → ou ←  |  3 balas de 20 dano"]]:
+	for entry in [["special_gun","Andar atirando  |  ↓ depois → ou ←  |  3 balas de 20 dano"], ["special_bomb","Bomba de ponto  |  A + Y  |  P1: W + T / P2: ↑ + U  |  2s no chão · 40 dano"]]:
 		var button := Button.new()
 		button.text = entry[1]+"  |  TESTAR →"
 		button.custom_minimum_size = Vector2(1175,46)
@@ -105,7 +105,7 @@ func _ready() -> void:
 	bread_button.pressed.connect(func(): demo_requested.emit("special_bread"))
 	rows.add_child(bread_button)
 	var special_note := Label.new()
-	special_note.text = "Somente golpes normais carregam a barra. Tiros NÃO recuperam habilidade. Sequência: intervalo máximo de 0,45 s."
+	special_note.text = "Somente golpes normais carregam a barra. Tiros e bombas NÃO recuperam habilidade. Sequência: intervalo máximo de 0,45 s."
 	special_note.add_theme_color_override("font_color",Color("554173"))
 	rows.add_child(special_note)
 	var sword_heading := Label.new()
@@ -120,6 +120,13 @@ func _ready() -> void:
 	sword_button.add_theme_font_size_override("font_size",16)
 	sword_button.pressed.connect(func(): demo_requested.emit("special_sword"))
 	rows.add_child(sword_button)
+	var wall_button := Button.new()
+	wall_button.text = "Muro de blocos · ↓ ↓ B (chute leve) · custa 25% · escudo por 3 segundos  |  TESTAR →"
+	wall_button.custom_minimum_size = Vector2(1175,46)
+	wall_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	wall_button.add_theme_font_size_override("font_size",16)
+	wall_button.pressed.connect(func(): demo_requested.emit("special_wall"))
+	rows.add_child(wall_button)
 	var victory_heading := Label.new()
 	victory_heading.text = "05 · VITÓRIA DO DEGUSTADOR"
 	victory_heading.add_theme_font_size_override("font_size",20)
