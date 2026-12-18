@@ -35,9 +35,9 @@ func run() -> void:
 	await process_frame
 	arena.set_physics_process(false)
 	arena.selector.set_choices(2,2,false)
-	check(arena.selector.p1_choice.item_count == 3,"Três personagens na seleção")
+	check(arena.selector.p1_choice.item_count == arena.selector.CHARACTER_COUNT,"Elenco completo na seleção")
 	arena.selector.change_gamepad_choice(1)
-	check(arena.selector.p1_choice.selected == 0,"Navegação volta do pão ao primeiro")
+	check(arena.selector.p1_choice.selected == 3,"Navegação passa do Homem Pão ao Enzo")
 	arena.selector.change_gamepad_choice(-1)
 	check(arena.selector.p1_choice.selected == 2,"Navegação chega ao Homem Pão")
 	arena.start_match(2,2,false)

@@ -14,7 +14,7 @@ func reset() -> void:
 	previous_down = false
 	previous_axis = 0.0
 
-func update(dt: float, down: bool, axis: float, wall_button: bool = false) -> Dictionary:
+func update(dt: float, down: bool, axis: float, wall_button: bool = false, agent: bool = false) -> Dictionary:
 	clock += dt
 	var result := {}
 	var down_edge := down and not previous_down
@@ -27,6 +27,9 @@ func update(dt: float, down: bool, axis: float, wall_button: bool = false) -> Di
 		if clock-down_at <= WINDOW:
 			double_down_at = clock
 		down_at = clock
+		if agent and double_down_at == clock:
+			result = {"kind":"hook","direction":0.0}
+			down_at = -10.0
 	if wall_button:
 		if clock-double_down_at <= WINDOW:
 			result = {"kind":"wall","direction":0.0}

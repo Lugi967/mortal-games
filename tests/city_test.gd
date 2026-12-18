@@ -55,7 +55,7 @@ func run() -> void:
 	arena.p1.reset_at(Vector2(3738,560))
 	arena.p2.reset_at(Vector2(3740,560))
 	arena.separate_fighters()
-	check(arena.p1.position.x <= arena.MAP_RIGHT and arena.p2.position.x <= arena.MAP_RIGHT and absf(arena.p1.position.x-arena.p2.position.x) >= 91,"Separação respeita parede direita ampliada")
+	check(arena.p1.position.x <= arena.MAP_RIGHT and arena.p2.position.x <= arena.MAP_RIGHT and absf(arena.p1.position.x-arena.p2.position.x) >= arena.p1.body_radius()+arena.p2.body_radius(),"Separação respeita parede direita ampliada")
 	arena.p1.advance(20.0,1,false,false,false)
 	check(arena.p1.position.x == arena.MAP_RIGHT,"Percorrer arena alcança limite real direito")
 	arena.p1.advance(20.0,-1,false,false,false)

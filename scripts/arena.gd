@@ -25,6 +25,7 @@ var ref_layer: CanvasLayer
 var capture_frames: int = 0
 var cpu_button: Button
 var pause_button: Button
+const CharacterSelect = preload("res://scripts/character_select.gd")
 var selector: Control
 var main_menu: Control
 var menu_ambient: Control
@@ -118,7 +119,7 @@ func _ready() -> void:
 	menu_ambient.set_script(preload("res://scripts/menu_ambient.gd"))
 	selection_layer.add_child(menu_ambient)
 	selector = Control.new()
-	selector.set_script(preload("res://scripts/character_select.gd"))
+	selector.set_script(CharacterSelect)
 	selection_layer.add_child(selector)
 	selector.fight_requested.connect(start_match_intro)
 	selector.menu_requested.connect(open_main_menu)
@@ -329,13 +330,13 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func fighter_name(fighter: ArenaFighter) -> String:
-	return ["DEGUSTADOR","DOUG XBOX","HOMEM PÃO"][fighter.identity]
+	return "DEGUSTADOR" if fighter.identity == 0 else CharacterSelect.CHARACTER_NAMES[fighter.identity]
 
 func start_match(first: int, second: int, against_cpu: bool) -> void:
 	main_menu.hide()
 	menu_ambient.hide()
-	p1.identity = clampi(first, 0, 2)
-	p2.identity = clampi(second, 0, 2)
+	p1.identity = clampi(first, 0, CharacterSelect.CHARACTER_COUNT-1)
+	p2.identity = clampi(second, 0, CharacterSelect.CHARACTER_COUNT-1)
 	cpu = against_cpu
 	cpu_button.text = "CPU: %s · C" % ("SIM" if cpu else "NÃO")
 	choosing = false
@@ -355,6 +356,9 @@ func restart_match() -> void:
 	queue_redraw()
 
 func open_selection() -> void:
+	p1.enzo_form.stop()
+	p2.enzo_form.stop()
+	special_projectiles.meatballs.reset()
 	if is_instance_valid(entrance):
 		entrance.reset()
 	if is_instance_valid(main_menu):
@@ -383,6 +387,21 @@ func toggle_moves() -> void:
 	queue_redraw()
 
 func demo_move(id: String) -> void:
+	if id in ["hook","sleep"]:
+		show_moves = false
+		move_list.hide()
+		start_match(4,p2.identity,false)
+		p1.skill_charge = 100
+		p1.begin_special(id)
+		return
+	if id == "special_enzo":
+		show_moves = false
+		move_list.hide()
+		start_match(3,0,false)
+		p1.skill_charge = 100.0
+		p1.enzo_form.toggle(p1)
+		update_camera(0.0,true)
+		return
 	if id == "special_wall":
 		show_moves = false
 		move_list.hide()
@@ -446,7 +465,7 @@ func demo_move(id: String) -> void:
 	move_list.hide()
 	start_match(p1.identity, p2.identity, false)
 	p1.position.x = 480.0
-	p2.position.x = 480.0 + minf(float(definition["reach"]) - 15.0, 160.0)
+	p2.position.x = p1.position.x + p1.body_radius() + p2.body_radius()
 	if int(definition["group"]) == 1:
 		p1.position.y = 470.0
 		p1.velocity.y = -180.0
@@ -474,6 +493,7 @@ func configure_input() -> void:
 		"p2_punch_medium": KEY_U, "p2_punch_heavy": KEY_I, "p2_kick_medium": KEY_O, "p2_kick_heavy": KEY_SEMICOLON,
 		"p2_run": KEY_PERIOD, "p2_technique": KEY_M, "p2_grab": KEY_N,
 		"p1_sword": KEY_Z, "p2_sword": KEY_COMMA,
+		"p1_agent_key": KEY_Y, "p2_agent_key": KEY_I,
 	}
 	for action in bindings:
 		if not InputMap.has_action(action):
@@ -753,11 +773,11 @@ func _physics_process(dt: float) -> void:
 		process_player(p2, "p2_", dt)
 	special_projectiles.update(self,dt)
 	street_props.update(dt)
-	separate_fighters()
+	separate_fighters(previous_p1,previous_p2)
 	limit_fighter_distance(previous_p1,previous_p2)
 	# Resolve os dois impactos a partir do mesmo instante, permitindo trocas.
-	var hit1 := p1.active_hit() and p2.can_receive_move(p1.move) and p1.hit_rect().intersects(p2.hurt_rect())
-	var hit2 := p2.active_hit() and p1.can_receive_move(p2.move) and p2.hit_rect().intersects(p1.hurt_rect())
+	var hit1 := p1.active_hit() and p2.can_receive_move(p1.move) and p1.hit_rect().intersects(p2.melee_target())
+	var hit2 := p2.active_hit() and p1.can_receive_move(p2.move) and p2.hit_rect().intersects(p1.melee_target())
 	if hit1:
 		resolve_hit(p1, p2)
 	if hit2:
@@ -789,6 +809,8 @@ func begin_victory() -> void:
 		stage.courier_age = -1.0
 	p1.stop_sword()
 	p2.stop_sword()
+	p1.enzo_form.stop()
+	p2.enzo_form.stop()
 	# Preservar o último impacto do nocaute; sua duração curta termina normalmente.
 	combo = 0
 	combo_time = 0.0
@@ -797,13 +819,13 @@ func begin_victory() -> void:
 		victory.begin(null,"EMPATE",Vector2(640,560))
 		return
 	var winning_actor: ArenaFighter = p2 if p1.health <= 0.0 else p1
-	if winning_actor.identity == 2:
+	if winning_actor.identity in [2,3,4,5,6,7]:
 		winning_actor.cancel_special()
 		winning_actor.attack_time = 0.0
 		winning_actor.crouch_time = 0.0
 		winning_actor.crouch = false
 		winning_actor.walking = false
-	var name_text: String = ["DEGUSTADOR DA NOITE","DOUG XBOX","HOMEM PÃO"][winning_actor.identity]
+	var name_text: String = CharacterSelect.CHARACTER_NAMES[winning_actor.identity]
 	var rival: ArenaFighter = p1 if winning_actor == p2 else p2
 	victory.begin(winning_actor,name_text,world_to_screen(winning_actor.position),world_to_screen(rival.position).x)
 
@@ -831,25 +853,64 @@ func demo_victory() -> void:
 	begin_victory()
 	sync_status_panel()
 
+func agent_hold(fighter: ArenaFighter, prefix: String, dt: float, axis: float, duck: bool) -> bool:
+	if not fighter.skill_ready() or not fighter.grounded() or fighter.stun > 0 or fighter.attack_time > 0 or fighter.down_time > 0 or fighter.dizzy_time > 0 or not fighter.special_kind.is_empty():
+		fighter.clear_hold()
+		return false
+	if fighter.held_punch.is_empty():
+		if Input.is_action_just_pressed(prefix+"agent_key"):
+			fighter.held_punch = "agent_key"
+		elif Input.is_action_just_pressed(prefix+"agent_pad"):
+			fighter.held_punch = "agent_pad"
+		else:
+			return false
+	if not Input.is_action_pressed(prefix+fighter.held_punch):
+		var button := "punch_heavy" if fighter.held_punch == "agent_key" else "punch_medium"
+		fighter.clear_hold()
+		fighter.request_attack(Moves.choose(button,axis*fighter.facing,duck,fighter.running,Input.is_action_pressed(prefix+"technique"),false))
+		return true
+	fighter.hold_age += dt
+	if fighter.hold_age >= ArenaFighter.AgentSkills.HOLD:
+		fighter.clear_hold()
+		fighter.begin_special("sleep")
+	return true
+
 func process_player(fighter: ArenaFighter, prefix: String, dt: float) -> void:
+	if fighter.sleep_age >= 0:
+		fighter.advance(dt,0,false,false,false)
+		return
 	var axis := Input.get_axis(prefix + "left", prefix + "right")
 	var duck := Input.is_action_pressed(prefix + "duck")
 	var carrying: bool = not street_props.held(fighter).is_empty()
 	var using_barrel := false
-	if Input.is_action_just_pressed(prefix+"grab") and street_props.available(fighter):
+	if Input.is_action_just_pressed(prefix+"grab") and street_props.available(fighter) and (fighter.identity != 3 or carrying or not Input.is_action_just_pressed(prefix+"sword")):
 		using_barrel = true
 		street_props.interact(fighter)
 	if carrying or using_barrel or not fighter.barrel_pose.is_empty():
+		fighter.clear_hold()
 		fighter.running = false
 		fighter.advance(dt,axis*0.65,false,false,false)
 		return
 	var sword_pressed := fighter.identity == 1 and Input.is_action_just_pressed(prefix+"sword")
+	var enzo_pressed := fighter.identity == 3 and Input.is_action_just_pressed(prefix+"sword")
+	if enzo_pressed:
+		if not fighter.enzo_form.toggle(fighter):
+			hit_message = "TRANSFORMAÇÃO / PRECISA DE ENERGIA E ESTAR LIVRE"
+			message_time = 1.2
 	if sword_pressed:
 		if not fighter.toggle_sword():
 			hit_message = "ESPADA / PRECISA DE ENERGIA E ESTAR LIVRE"
 			message_time = 1.2
 	var buffer = special_inputs[0 if fighter == p1 else 1]
-	var command: Dictionary = buffer.update(dt,duck,axis,fighter.identity == 1 and Input.is_action_just_pressed(prefix+"kick"))
+	var command: Dictionary = buffer.update(dt,duck,axis,fighter.identity == 1 and Input.is_action_just_pressed(prefix+"kick"),fighter.identity == 4)
+	if fighter.identity == 4:
+		if command.get("kind") == "hook":
+			if not fighter.begin_special("hook"):
+				hit_message = "GANCHO / PRECISA DE 35% DE BARRA E ESTAR LIVRE"
+				message_time = 1.2
+		elif agent_hold(fighter,prefix,dt,axis,duck):
+			fighter.advance(dt,0,false,false,false)
+			return
 	var bomb_chord := fighter.identity == 0 and Input.is_action_pressed(prefix+"jump") and Input.is_action_pressed(prefix+"punch_medium")
 	var bomb_pressed := bomb_chord and (Input.is_action_just_pressed(prefix+"jump") or Input.is_action_just_pressed(prefix+"punch_medium"))
 	if bomb_pressed:
@@ -861,17 +922,26 @@ func process_player(fighter: ArenaFighter, prefix: String, dt: float) -> void:
 			message_time = 1.2
 	fighter.running = Input.is_action_pressed(prefix + "run")
 	fighter.advance(dt, axis, Input.is_action_just_pressed(prefix + "jump") and not bomb_chord, Input.is_action_pressed(prefix + "guard"), duck)
+	if enzo_pressed: return
+	if fighter.identity == 3 and fighter.enzo_form.active:
+		if Input.is_action_just_pressed(prefix+"punch"): fighter.enzo_form.begin_throw(fighter)
+		if fighter.enzo_form.busy(): return
 	if sword_pressed or attempted or bomb_chord or not fighter.special_kind.is_empty():
 		return
 	var buttons := {"punch":"punch_light", "punch_medium":"punch_medium", "punch_heavy":"punch_heavy", "kick":"kick_light", "kick_medium":"kick_medium", "kick_heavy":"kick_heavy", "grab":"grab"}
 	for action in buttons:
+		if fighter.identity == 3 and fighter.enzo_form.active and action == "punch": continue
 		if Input.is_action_just_pressed(prefix + action):
 			var id := Moves.choose(buttons[action], axis * fighter.facing, duck, fighter.running, Input.is_action_pressed(prefix + "technique"), not fighter.grounded())
 			fighter.request_attack(id)
 
 func advance_cpu(dt: float) -> void:
+	if p2.sleep_age >= 0:
+		p2.advance(dt,0,false,false,false)
+		return
 	cpu_clock -= dt
 	var distance := absf(p1.position.x - p2.position.x)
+	var gap := distance - p1.body_radius() - p2.body_radius()
 	if p2.barrel_pose == "throw":
 		p2.advance(dt,0,false,false,false)
 		return
@@ -882,8 +952,15 @@ func advance_cpu(dt: float) -> void:
 		return
 	if cpu_clock <= 0.0:
 		cpu_clock = randf_range(0.20, 0.42)
-		cpu_guard = distance < 220.0 and p1.attack_time > 0.0 and randf() < 0.5
-		cpu_move = p2.facing if distance > 150.0 else (-p2.facing if distance < 102.0 else 0.0)
+		cpu_guard = gap < 100.0 and p1.attack_time > 0.0 and randf() < 0.5
+		cpu_move = p2.facing if gap > 8.0 else 0.0
+		if p1.sleep_age >= 0:
+			if gap <= 8.0: p2.begin_attack("punch_light")
+			p2.advance(dt,cpu_move,false,false,false)
+			return
+		if p2.identity == 4 and gap > 50.0:
+			if p2.skill_ready(): p2.begin_special("sleep")
+			elif p2.skill_charge >= 35 and randf() < 0.35: p2.begin_special("hook")
 		if distance > 300.0 and street_props.enabled:
 			for barrel in street_props.barrels:
 				if barrel.state == "ground" and absf(barrel.at.x-p2.position.x) < 240.0:
@@ -898,34 +975,44 @@ func advance_cpu(dt: float) -> void:
 			p2.begin_special("bread",p2.facing)
 		if p2.identity == 1 and not p2.sword_active and p2.skill_charge >= 15.0 and randf() < 0.25:
 			p2.toggle_sword()
-		if distance < 210.0 and not cpu_guard:
+		if p2.identity == 3:
+			if not p2.enzo_form.active and p2.skill_charge >= 10.0: p2.enzo_form.toggle(p2)
+			elif p2.enzo_form.active and distance > 180.0 and distance < 950.0: p2.enzo_form.begin_throw(p2)
+		if gap < 50.0 and not cpu_guard:
 			var choices := ["punch_light", "punch_medium", "kick_light", "kick_medium", "punch_heavy", "sweep", "uppercut"]
-			if distance < 120.0:
+			if gap < 10.0:
 				choices.append("advance_grab")
 			p2.begin_attack(choices[randi() % choices.size()])
 	p2.advance(dt, cpu_move, false, cpu_guard, false)
 
-func separate_fighters() -> void:
-	if absf(p1.position.y - p2.position.y) > 125.0:
+func separate_fighters(previous_p1: Vector2 = Vector2.INF, previous_p2: Vector2 = Vector2.INF) -> void:
+	var height1 := p1.hurt_rect().size.y
+	var height2 := p2.hurt_rect().size.y
+	var dy := p1.position.y - p2.position.y
+	if dy >= height1 or dy <= -height2:
 		return
+	# Manter a ordem anterior até que um lutador passe inteiramente por cima.
+	var tracked := previous_p1.is_finite() and previous_p2.is_finite()
+	var old_dy := previous_p1.y - previous_p2.y if tracked else dy
 	var dx := p2.position.x - p1.position.x
-	if absf(dx) < 91.0:
-		var sign_x := 1.0 if dx >= 0.0 else -1.0
-		var separation := (91.0 - absf(dx)) * 0.5
-		p1.position.x -= sign_x * separation
-		p2.position.x += sign_x * separation
-		if p1.position.x < MAP_LEFT:
-			p1.position.x = MAP_LEFT
-			p2.position.x = MAP_LEFT+91.0
-		if p2.position.x < MAP_LEFT:
-			p2.position.x = MAP_LEFT
-			p1.position.x = MAP_LEFT+91.0
-		if p1.position.x > MAP_RIGHT:
-			p1.position.x = MAP_RIGHT
-			p2.position.x = MAP_RIGHT-91.0
-		if p2.position.x > MAP_RIGHT:
-			p2.position.x = MAP_RIGHT
-			p1.position.x = MAP_RIGHT-91.0
+	if tracked and old_dy < height1 and old_dy > -height2 and previous_p1.x != previous_p2.x:
+		dx = previous_p2.x - previous_p1.x
+	var side := 1.0 if dx >= 0.0 else -1.0
+	var minimum := p1.body_radius() + p2.body_radius()
+	var overlap := minimum - (p2.position.x - p1.position.x) * side
+	if overlap <= 0.0:
+		return
+	# Desfazer apenas o avanço de cada um, dividindo a correção se já nasceram juntos.
+	var advance1 := maxf(0.0,(p1.position.x-previous_p1.x)*side) if tracked else 0.0
+	var advance2 := maxf(0.0,(previous_p2.x-p2.position.x)*side) if tracked else 0.0
+	var share := advance1/(advance1+advance2) if advance1+advance2 > 0.0 else 0.5
+	var left := p1 if side > 0 else p2
+	var right := p2 if side > 0 else p1
+	var shift := overlap * (share if side > 0 else 1.0-share)
+	left.position.x = clampf(left.position.x-shift,MAP_LEFT,MAP_RIGHT-minimum)
+	right.position.x = left.position.x + minimum
+	left.velocity.x = minf(left.velocity.x,0.0)
+	right.velocity.x = maxf(right.velocity.x,0.0)
 
 func limit_fighter_distance(previous_p1: Vector2 = Vector2.INF, previous_p2: Vector2 = Vector2.INF) -> void:
 	var dx := p2.position.x-p1.position.x
@@ -1032,7 +1119,7 @@ func _draw() -> void:
 		entrance.draw_dust(self,world)
 	# HUD compacto e transparente: o cenário ocupa toda a tela.
 	text_at("RUA DA TORCIDA" if night_map else "ARENA URBANA", Vector2(32, 700), 15, dark)
-	if night_map and stage.courier_age < 0.0:
+	if night_map and stage.courier_age < 0.0 and not agent_entering():
 		centered("BARRIS · P1: E  /  P2: N  /  XBOX: RS · PEGAR E ARREMESSAR", 213, 12, Color("ffd499"))
 	if is_instance_valid(entrance) and entrance.active:
 		if entrance.phase() == "fight":
@@ -1046,8 +1133,8 @@ func _draw() -> void:
 		var marker := 470.0+340.0*clampf(item[0].position.x/MAP_WIDTH,0.0,1.0)
 		draw_circle(Vector2(marker,599),5.0,item[1])
 	# Barras de vida e identificação.
-	draw_hud(p1, Vector2(64, 34), "P1", ["DEGUSTADOR DA NOITE","DOUG XBOX","HOMEM PÃO"][p1.identity], "JOGADOR 1", amber, 0)
-	draw_hud(p2, Vector2(800, 34), "CPU" if cpu else "P2", ["DEGUSTADOR DA NOITE","DOUG XBOX","HOMEM PÃO"][p2.identity], "ADVERSÁRIO" if cpu else "JOGADOR 2", green, 1)
+	draw_hud(p1, Vector2(64, 34), "P1", CharacterSelect.CHARACTER_NAMES[p1.identity], "JOGADOR 1", amber, 0)
+	draw_hud(p2, Vector2(800, 34), "CPU" if cpu else "P2", CharacterSelect.CHARACTER_NAMES[p2.identity], "ADVERSÁRIO" if cpu else "JOGADOR 2", green, 1)
 	centered("VS", 59, 27, Color.WHITE)
 	# Marcas de posição e controles sob cada lado.
 	for item in [[p1, amber, "P1"], [p2, green, "CPU" if cpu else "P2"]]:
@@ -1066,6 +1153,7 @@ func _draw() -> void:
 	if show_boxes:
 		draw_set_transform(world.position,0.0,world.scale)
 		for fighter in [p1, p2]:
+			draw_rect(fighter.melee_target(), Color("66e8ab"), false, 1.5)
 			draw_rect(fighter.hurt_rect(), Color(0.2, 0.6, 0.9, 0.18))
 			draw_rect(fighter.hurt_rect(), Color("5696bd"), false, 1.0)
 			if fighter.active_hit():
@@ -1086,11 +1174,23 @@ func draw_hud(fighter: ArenaFighter, at: Vector2, number: String, name_text: Str
 	text_at("VIDA  %d / %d" % [ceili(fighter.health),int(ArenaFighter.MAX_HEALTH)],at+Vector2(12,36),14,Color.WHITE)
 	if fighter.health <= ArenaFighter.MAX_HEALTH*0.25 and fighter.health > 0.0:
 		text_at("VIDA BAIXA",at+Vector2(330,36),10,Color("fff0b8"))
+	if fighter.identity in [5,6,7]:
+		if fighter.sleep_age >= 0:
+			text_at("DORMINDO · DANO ACORDA",at+Vector2(0,70),11,Color.WHITE)
+		return
 	draw_skill_bar(fighter,at+Vector2(0,55))
+	if fighter.identity == 4:
+		text_at("↓ ↓ GANCHO 35%%   ·   SEGURE %s 0,7s  SONO 100%%" % ("Y" if index == 0 else "Y / I"),at+Vector2(0,90),10,Color("ffdc86"))
+		return
 	if fighter.identity == 0:
 		text_at("A+Y BOMBA (2s) · ↓ DEPOIS →/← TIROS · 25%",at+Vector2(0,90),10,Color("dfd4ff"))
 	elif fighter.identity == 2:
 		text_at("↓ DEPOIS →/← · PANCADA DE FORNO · CUSTO 25%",at+Vector2(0,90),10,Color("ffd06a"))
+	elif fighter.identity == 3:
+		var form_key := "Z" if index == 0 else "VÍRGULA"
+		var throw_key := "F" if index == 0 else "J"
+		text_at("RS / %s · TRANSFORMAR · CONSUMO 2%%/s" % form_key,at+Vector2(0,90),10,Color("ffad42"))
+		text_at("TRANSFORMADO: X / %s · LANÇAR ALMÔNDEGA" % throw_key,at+Vector2(0,104),10,Color("ffcf62"))
 	else:
 		var sword_key := "Z" if index == 0 else "VÍRGULA"
 		text_at("RS / %s · ESPADA +10%% DANO · CONSUMO 10%%/s" % sword_key,at+Vector2(0,90),10,Color("b4f5ff"))
@@ -1103,6 +1203,9 @@ func draw_skill_bar(fighter: ArenaFighter, at: Vector2) -> void:
 	if fighter.sword_active:
 		fill = Color("3acfe8")
 		edge = Color("a4f7ff")
+	if fighter.identity == 3 and fighter.enzo_form.active:
+		fill = Color("ffc438")
+		edge = Color("fff2a2")
 	if ready:
 		edge = edge.lerp(Color.WHITE,0.25+0.25*sin(elapsed*5.0))
 	draw_rect(Rect2(at-Vector2(2,2),Vector2(420,22)),edge)
@@ -1111,23 +1214,35 @@ func draw_skill_bar(fighter: ArenaFighter, at: Vector2) -> void:
 	if width > 0.0:
 		draw_rect(Rect2(at,Vector2(width,18)),fill)
 		draw_rect(Rect2(at,Vector2(width,3)),fill.lightened(0.3))
-	for i in range(1,4):
-		draw_line(at+Vector2(i*104,0),at+Vector2(i*104,18),Color(0.08,0.05,0.16,0.5),1.0)
+	var marks := [145.6] if fighter.identity == 4 else [104,208,312]
+	for x in marks:
+		draw_line(at+Vector2(x,0),at+Vector2(x,18),Color(0.08,0.05,0.16,0.5),1.0)
 	var caption := "HABILIDADE PRONTA  100%" if ready else (("ESPECIAL DISPONÍVEL  %d%%" if fighter.skill_charge >= ArenaFighter.SPECIAL_COST else "HABILIDADE  %d%%") % floori(fighter.skill_charge))
+	if fighter.identity == 4:
+		caption = ("SONO DISPONÍVEL  %d%%" if ready else ("GANCHO DISPONÍVEL  %d%%" if fighter.skill_charge >= 35 else "HABILIDADE  %d%%")) % floori(fighter.skill_charge)
+		if fighter.hold_age > 0:
+			caption = "CARREGANDO SONO  %d%%" % floori(100*fighter.hold_age/ArenaFighter.AgentSkills.HOLD)
+	if fighter.identity == 3:
+		caption = ("TRANSFORMANDO · %d%%" if fighter.enzo_form.transform_left > 0.0 else ("FORMA ATIVA · 2%%/s · %d%%" if fighter.enzo_form.active else "ENERGIA DA TRANSFORMAÇÃO · %d%%")) % floori(fighter.skill_charge)
 	if fighter.identity == 1 and fighter.sword_active:
 		caption = ("GERANDO ESPADA  %d%%" if fighter.sword_summon_time > 0.0 else "ESPADA ATIVA +10%%  /  %d%%") % floori(fighter.skill_charge)
 	elif fighter.identity == 1 and fighter.skill_charge > 0.0:
 		caption = "ESPADA DISPONÍVEL  %d%%" % floori(fighter.skill_charge)
+	if fighter.sleep_age >= 0:
+		caption = "DORMINDO · %d s · DANO ACORDA" % ceili(ArenaFighter.SLEEP_DURATION-fighter.sleep_age)
 	text_at(caption,at+Vector2(10,13),11,Color.WHITE)
 
 func health_ratio(value: float) -> float:
 	return clampf(value/ArenaFighter.MAX_HEALTH,0.0,1.0)
 
+func agent_entering() -> bool:
+	return is_instance_valid(entrance) and entrance.active and (p1.identity == 4 or p2.identity == 4)
+
 func _process(dt: float) -> void:
 	if Engine.is_editor_hint():
 		return
 	sync_status_panel()
-	map_button.visible = not choosing and not show_moves and not show_refs
+	map_button.visible = not choosing and not show_moves and not show_refs and not agent_entering()
 	street_props.visible = not choosing
 	if not choosing and not paused and not show_refs and not show_moves:
 		update_camera(dt)

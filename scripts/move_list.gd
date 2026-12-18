@@ -127,6 +127,26 @@ func _ready() -> void:
 	wall_button.add_theme_font_size_override("font_size",16)
 	wall_button.pressed.connect(func(): demo_requested.emit("special_wall"))
 	rows.add_child(wall_button)
+	var enzo_heading := Label.new()
+	enzo_heading.text = "04D · ENZO GAMES · TRANSFORMAÇÃO"
+	enzo_heading.add_theme_font_size_override("font_size",20)
+	enzo_heading.add_theme_color_override("font_color",Color("d87817"))
+	rows.add_child(enzo_heading)
+	var enzo_button := Button.new()
+	enzo_button.text = "RS / Z (P1) / vírgula (P2) liga/desliga · 2%/s · transformado: X / F / J lança almôndega de 25 dano  |  TESTAR →"
+	enzo_button.custom_minimum_size = Vector2(1175,46)
+	enzo_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	enzo_button.add_theme_font_size_override("font_size",15)
+	enzo_button.pressed.connect(func(): demo_requested.emit("special_enzo"))
+	rows.add_child(enzo_button)
+	for skill in ["hook","sleep"]:
+		var agent_button := Button.new()
+		var description := "↓ ↓  ·  Gancho e soco pesado  ·  35%" if skill == "hook" else "Segure Y por 0,7 s (P2 I)  ·  Granada de sono  ·  100%  ·  Até receber dano ou 5 s"
+		agent_button.text = "04E · AGENTE 101   |   " + description + "   |   TESTAR →"
+		agent_button.custom_minimum_size = Vector2(1175,46)
+		agent_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		agent_button.pressed.connect(demo_requested.emit.bind(skill))
+		rows.add_child(agent_button)
 	var victory_heading := Label.new()
 	victory_heading.text = "05 · VITÓRIA DO DEGUSTADOR"
 	victory_heading.add_theme_font_size_override("font_size",20)

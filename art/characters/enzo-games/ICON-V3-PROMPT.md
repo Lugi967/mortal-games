@@ -1,0 +1,5 @@
+# Ícone v3 — borda laranja
+
+Ferramenta: image_gen.imagegen integrada. Fonte: selection-icon-v2.png. Resultado: selection-icon-v3.png. Versões anteriores preservadas; prévia independente atualizada, sem aplicação ao jogo.
+
+Use case: precise-object-edit. Recolor ONLY the purple border accents of this exact icon to warm ORANGE to harmonize with the spaghetti and red tomato sauce. The outer rounded-square glossy frame must be vivid orange with golden-orange highlights and dark burnt-orange recesses, same thickness, shape, reflections. Also change the thin purple/magenta rim outline around the cat silhouette and whiskers to coordinated orange/amber so no purple accents remain. Preserve everything else EXACTLY: Enzo orange tabby cat portrait, face expression, black beard, cream muzzle, tattoo, smartwatch, body, size, placement, spaghetti with red tomato sauce and green garnish background. Do not redraw or add any objects, effects, flames, text or powers. Preserve square canvas and real RGBA transparency outside frame. This is a localized border COLOR change only.

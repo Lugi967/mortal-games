@@ -3,8 +3,14 @@ const BreadWaveVisual = preload("res://scripts/bread_wave_visual.gd")
 var wave_visual: Node2D
 var point_bombs = preload("res://scripts/point_bombs.gd").new()
 var block_walls = preload("res://scripts/block_wall.gd").new()
+var meatballs = preload("res://scripts/enzo_meatballs.gd").new()
+var agent_skills = preload("res://scripts/agent101_skills.gd").new()
 
 func setup(world: Node2D) -> void:
+	agent_skills.z_index = 2
+	world.add_child(agent_skills)
+	meatballs.z_index = 2
+	world.add_child(meatballs)
 	block_walls.z_index = 3
 	world.add_child(block_walls)
 	point_bombs.z_index = 2
@@ -21,6 +27,8 @@ var casings: Array[Dictionary] = []
 const FIRE_TIMES := [0.18,0.43,0.68]
 
 func reset() -> void:
+	agent_skills.reset()
+	meatballs.reset()
 	block_walls.reset()
 	point_bombs.reset()
 	waves.clear()
@@ -30,7 +38,9 @@ func reset() -> void:
 	casings.clear()
 
 func update(arena: Node2D, dt: float) -> void:
+	meatballs.update(arena,dt)
 	block_walls.update(arena,dt)
+	agent_skills.update(arena,dt)
 	point_bombs.update(arena,dt)
 	update_bread(arena,dt)
 	if is_instance_valid(wave_visual): wave_visual.queue_redraw()

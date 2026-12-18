@@ -5,13 +5,19 @@ extends Node2D
 ## Doug: guarda, soco, chute e salto seguindo a ficha oficial.
 ## Coordenadas de desenho locais: origem nos pés; frente em +X.
 
-@export_enum("Degustador", "Doug Xbox", "Homem Pão") var identity: int = 0:
+@export_enum("Degustador", "Doug Xbox", "Homem Pão", "Enzo Games", "Agente 101", "SuperKid", "Hatsune Neves", "Gustavo Tigre") var identity: int = 0:
 	set(value):
 		identity = value
 		if is_node_ready():
+			if identity != 3: enzo_form.stop()
 			configure_art_material()
-			BarrelAnimation.frame_data(identity,2)
-			RivalMotion.prewarm(identity)
+			if identity == 3:
+				EnzoArt.Reactions.prewarm()
+				EnzoPowerArt.prewarm()
+			if BarrelAnimation.ATLASES.has(identity):
+				BarrelAnimation.frame_data(identity,2)
+			if identity < 3:
+				RivalMotion.prewarm(identity)
 		queue_redraw()
 @export var facing: float = 1.0:
 	set(value):
@@ -52,6 +58,24 @@ const FLOOR_Y: float = 560.0
 const GRAVITY: float = 1550.0
 const INK: Color = Color("151a22")
 const BreadArt = preload("res://scripts/bread_art.gd")
+const AtlasMotion = preload("res://scripts/atlas_motion.gd")
+const ATLAS_ART := {
+	5: preload("res://scripts/superkid_art.gd"),
+	6: preload("res://scripts/hatsune_neves_art.gd"),
+	7: preload("res://scripts/gustavo_tigre_art.gd"),
+}
+const AgentArt = preload("res://scripts/agent101_art.gd")
+const AgentSkills = preload("res://scripts/agent101_skills.gd")
+const SLEEP_DURATION := 5.0
+var sleep_age := -1.0
+var pull_start := 0.0
+var hold_age := 0.0
+var held_punch := ""
+var victory_pose_age := -1.0
+const EnzoArt = preload("res://scripts/enzo_art.gd")
+const EnzoPowerArt = preload("res://scripts/enzo_power_art.gd")
+var enzo_form = preload("res://scripts/enzo_power.gd").new()
+var enzo_visual: Node2D
 const BarrelAnimation = preload("res://scripts/barrel_animation.gd")
 const DegMotion = preload("res://scripts/degustador_motion.gd")
 const DegAirMotion = preload("res://scripts/degustador_air_motion.gd")
@@ -157,6 +181,17 @@ func configure_art_material() -> void:
 
 func _ready() -> void:
 	configure_art_material()
+	enzo_visual = preload("res://scripts/enzo_power_visual.gd").new()
+	enzo_visual.fighter = self
+	enzo_visual.z_index = -1
+	add_child(enzo_visual)
+	if identity == 4 or ATLAS_ART.has(identity):
+		BarrelAnimation.frame_data(identity,2)
+		return
+	if identity == 3:
+		EnzoArt.Reactions.prewarm()
+		EnzoPowerArt.prewarm()
+		return
 	BarrelAnimation.frame_data(identity,2)
 	RivalMotion.prewarm(identity)
 	if identity == 2:
@@ -179,6 +214,9 @@ func _ready() -> void:
 		SwordAnimation.frame_data("combat",0)
 
 func reset_at(at: Vector2) -> void:
+	sleep_age = -1.0
+	clear_hold()
+	victory_pose_age = -1.0
 	clear_attack_buffer()
 	walk_start_age = 999.0
 	walk_stop_age = 999.0
@@ -229,6 +267,8 @@ func reset_at(at: Vector2) -> void:
 	dizzy_facing = facing
 	cancel_special()
 	stop_sword()
+	enzo_form.stop()
+	if is_instance_valid(enzo_visual): enzo_visual.queue_redraw()
 	queue_redraw()
 
 func grounded() -> bool:
@@ -250,6 +290,8 @@ func stop_barrel_pose() -> void:
 	queue_redraw()
 
 func gain_skill_from_damage(damage: float) -> void:
+	if identity in [5,6,7] or (identity == 3 and enzo_form.active):
+		return
 	skill_charge = clampf(skill_charge+maxf(0.0,damage)*MAX_SKILL_CHARGE/DAMAGE_FOR_FULL_SKILL,0.0,MAX_SKILL_CHARGE)
 
 func skill_ready() -> bool:
@@ -285,6 +327,8 @@ func stop_sword() -> void:
 	queue_redraw()
 
 func begin_attack(kind: String) -> bool:
+	if sleep_age >= 0: return false
+	if enzo_form.busy(): return false
 	if not barrel_pose.is_empty():
 		return false
 	if sword_summon_time > 0.0 or not special_kind.is_empty() or knocked_out or dizzy_time > 0.0 or down_time > 0.0 or stun > 0.0 or attack_time > 0.0 or cooldown > 0.0 or guard:
@@ -342,16 +386,45 @@ func advance_attack_buffer(dt: float) -> void:
 		clear_attack_buffer()
 		begin_attack(requested)
 
+func clear_hold() -> void:
+	hold_age = 0
+	held_punch = ""
+
+func interrupt_for_agent() -> void:
+	cancel_special()
+	clear_hold()
+	clear_attack_buffer()
+	stop_barrel_pose()
+	enzo_form.interrupt()
+	guard = false
+	crouch = false
+	crouch_time = 0
+	walking = false
+	dizzy_time = 0
+	attack_time = 0
+	block_age = 10
+	velocity.x = 0
+
+func fall_asleep() -> void:
+	interrupt_for_agent()
+	sleep_age = 0
+	stun = 0
+	hurt_duration = 0
+	queue_redraw()
+
 func begin_special(kind: String, direction: float = 0.0) -> bool:
+	if sleep_age >= 0: return false
 	if not barrel_pose.is_empty():
 		return false
-	if not ((identity == 0 and kind in ["gun","bomb"]) or (identity == 1 and kind == "wall") or (identity == 2 and kind == "bread")) or skill_charge < SPECIAL_COST:
+	var cost: float = AgentSkills.COST.get(kind,SPECIAL_COST)
+	if not ((identity == 0 and kind in ["gun","bomb"]) or (identity == 1 and kind == "wall") or (identity == 2 and kind == "bread") or (identity == 4 and AgentSkills.COST.has(kind))) or skill_charge < cost:
 		return false
 	if not special_kind.is_empty() or knocked_out or dizzy_time > 0.0 or down_time > 0.0 or stun > 0.0 or attack_time > 0.0 or cooldown > 0.0 or guard:
 		return false
 	if not grounded():
 		return false
-	skill_charge -= SPECIAL_COST
+	skill_charge -= cost
+	clear_hold()
 	clear_attack_buffer()
 	special_kind = kind
 	special_age = 0.0
@@ -370,6 +443,8 @@ func begin_special(kind: String, direction: float = 0.0) -> bool:
 	jumping = false
 	last_move_name = "Bomba de ponto" if kind == "bomb" else ("Pancada de Forno" if kind == "bread" else "Andar atirando")
 	if kind == "wall": last_move_name = "Muro de blocos"
+	if kind == "hook": last_move_name = "Gancho 101"
+	if kind == "sleep": last_move_name = "Granada de sono"
 	queue_redraw()
 	return true
 
@@ -380,6 +455,16 @@ func cancel_special() -> void:
 	special_flash = 0.0
 
 func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) -> void:
+	if sleep_age >= 0:
+		sleep_age += dt
+		if sleep_age >= SLEEP_DURATION - 0.000001:
+			sleep_age = -1.0
+		axis = 0
+		jump = false
+		blocking = false
+		ducking = false
+	enzo_form.advance(self,dt)
+	if is_instance_valid(enzo_visual): enzo_visual.queue_redraw()
 	var had_walk_pose := is_walk_animating()
 	if jump or blocking or ducking:
 		clear_attack_buffer()
@@ -422,6 +507,8 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 	special_flash = maxf(0.0,special_flash-dt)
 	if not special_kind.is_empty():
 		special_age += dt
+		if (special_kind == "hook" and special_age >= 1.85 and special_shots == 2) or (special_kind == "sleep" and special_age >= 0.8 and special_shots == 1):
+			cancel_special()
 		if special_kind == "wall" and special_age >= 0.85 and special_shots >= 1:
 			cancel_special()
 		if (special_kind == "bomb" and special_age >= 0.80 and special_shots >= 1) or (special_kind == "bread" and special_age >= 0.85) or (special_kind == "gun" and special_age >= 1.05 and special_shots >= 3):
@@ -437,7 +524,7 @@ func advance(dt: float, axis: float, jump: bool, blocking: bool, ducking: bool) 
 	attack_time = maxf(0.0, attack_time - dt)
 	if grounded():
 		down_time = maxf(0.0, down_time - dt)
-	var free := sword_summon_time <= 0.0 and stun <= 0.0 and down_time <= 0.0 and dizzy_time <= 0.0 and not knocked_out
+	var free := sword_summon_time <= 0.0 and not enzo_form.busy() and stun <= 0.0 and down_time <= 0.0 and dizzy_time <= 0.0 and not knocked_out
 	var block_stun := block_age < 4.0/24.0 and dizzy_time <= 0.0 and not knocked_out and not falling and down_time <= 0.0
 	guard = blocking and grounded() and special_kind.is_empty() and attack_time <= 0.0 and (free or block_stun)
 	guard_age = guard_age+dt if guard else 0.0
@@ -556,10 +643,24 @@ func active_hit() -> bool:
 	var elapsed := attack_duration - attack_time
 	return not move.is_empty() and attack_time > 0.0 and elapsed >= float(move["startup"]) and elapsed < float(move["startup"]) + float(move["active"]) and not attack_connected
 
+# Meia largura da guarda em coordenadas da arena, sem capa e cauda.
+const BODY_RADII := [105.0,94.0,134.0,190.0,101.0,92.0,95.0,113.0]
+
+func body_radius() -> float:
+	return BODY_RADII[identity]
+
+func melee_target() -> Rect2:
+	# Contato corpo a corpo usa o volume da guarda sem ampliar o alvo de projéteis.
+	var target := hurt_rect()
+	target.position.x = position.x - body_radius()
+	target.size.x = body_radius() * 2.0
+	return target
+
 func hit_rect() -> Rect2:
 	if move.is_empty():
 		return Rect2()
-	var reach: float = move["reach"]
+	# O alcance do catálogo foi desenhado para uma guarda de cerca de 95 px.
+	var reach: float = move["reach"] + body_radius() - 95.0
 	var left: float = position.x + 20.0 if attack_facing > 0.0 else position.x - reach
 	return Rect2(Vector2(left, position.y + float(move["height"])), Vector2(reach - 20.0, 145.0 if move["pose"] == "uppercut" else 80.0))
 
@@ -568,6 +669,7 @@ func hurt_rect() -> Rect2:
 	return Rect2(position+Vector2(-40.0,-height),Vector2(80.0,height))
 
 func receive_hit(damage: float, direction: float, blocked: bool, force: float = 420.0, lift: float = 0.0, knockdown: bool = false, hit_kind: String = "high") -> void:
+	clear_hold()
 	clear_attack_buffer()
 	stop_barrel_pose()
 	if dizzy_time > 0.0:
@@ -575,7 +677,10 @@ func receive_hit(damage: float, direction: float, blocked: bool, force: float = 
 		blocked = false
 		dizzy_time = 0.0
 		dizzy_age = 0.0
+	var previous_health := health
 	health = maxf(0.0, health - (damage * 0.12 if blocked else damage))
+	if health < previous_health:
+		sleep_age = -1.0
 	stun = 0.16 if blocked else clampf(force / 1800.0, 0.28, 0.80)
 	flash = 0.12
 	velocity.x = direction * (140.0 if blocked else force)
@@ -586,6 +691,7 @@ func receive_hit(damage: float, direction: float, blocked: bool, force: float = 
 		block_facing = facing
 		guard_age = maxf(guard_age,2.0/24.0)
 	if not blocked:
+		enzo_form.interrupt()
 		if sword_summon_time > 0.0:
 			stop_sword()
 		cancel_special()
@@ -613,6 +719,9 @@ func receive_hit(damage: float, direction: float, blocked: bool, force: float = 
 		crouch = false
 		crouch_time = 0.0
 	knocked_out = health <= 0.0
+	if knocked_out:
+		enzo_form.stop()
+		if is_instance_valid(enzo_visual): enzo_visual.queue_redraw()
 	if (knockdown and not blocked) or knocked_out:
 		if knocked_out:
 			stop_sword()
@@ -881,12 +990,28 @@ func _draw() -> void:
 	var shadow_scale := clampf(1.0 - (FLOOR_Y - position.y) / 650.0, 0.35, 1.0)
 	draw_set_transform(Vector2(0, FLOOR_Y - position.y))
 	oval(Vector2(0, 6), Vector2(75, 10) * shadow_scale, Color(0.1, 0.15, 0.17, 0.10), false)
+	if sleep_age >= 0 and not falling and not is_hurt_animating():
+		AgentSkills.draw_sleep(self)
+		return
+	if identity == 4 and special_kind in ["hook","sleep"]:
+		AgentSkills.draw_cast(self)
+		return
+	if identity == 3:
+		if enzo_form.active: EnzoPowerArt.draw(self)
+		else: EnzoArt.draw_fighter(self)
+		return
 	if not barrel_pose.is_empty() and stun <= 0.0 and down_time <= 0.0 and not knocked_out:
 		if identity == 2 and material is ShaderMaterial:
 			material.set_shader_parameter("motion_amount",0.0)
 		var direction := barrel_facing if barrel_pose == "throw" else facing
 		draw_set_transform(Vector2.ZERO,0.0,Vector2(direction,1.0))
 		BarrelAnimation.draw(self,identity,barrel_pose,barrel_pose_age,walking)
+		return
+	if ATLAS_ART.has(identity):
+		AtlasMotion.draw_fighter(self,ATLAS_ART[identity])
+		return
+	if identity == 4:
+		AgentArt.draw_fighter(self)
 		return
 	var fluid_state := RivalMotion.animation_for(self)
 	if not fluid_state.is_empty():

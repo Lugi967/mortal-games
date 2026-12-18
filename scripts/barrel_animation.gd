@@ -1,11 +1,15 @@
 @tool
 extends RefCounted
 ## Oito desenhos próprios para cada lutador: pegar, segurar, andar e lançar.
-const ATLASES = [
-	preload("res://assets/fighters/degustador/barrel-atlas-v1.png"),
-	preload("res://assets/fighters/doug-xbox/barrel-atlas-v1.png"),
-	preload("res://assets/fighters/homem-pao/barrel-atlas-v1.png"),
-]
+const ATLASES = {
+	7: preload("res://assets/fighters/gustavo-tigre/barril.png"),
+	6: preload("res://assets/fighters/hatsune-neves/barril.png"),
+	5: preload("res://assets/fighters/superkid/barril.png"),
+	0: preload("res://assets/fighters/degustador/barrel-atlas-v1.png"),
+	1: preload("res://assets/fighters/doug-xbox/barrel-atlas-v1.png"),
+	2: preload("res://assets/fighters/homem-pao/barrel-atlas-v1.png"),
+	4: preload("res://assets/fighters/agente-101/barrel-atlas-v1.png"),
+}
 static var alignment: Dictionary = {}
 
 static func frame_index(pose: String, age: float, walking: bool = false) -> int:

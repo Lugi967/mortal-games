@@ -37,6 +37,7 @@ func run() -> void:
 	arena.open_selection()
 	arena.gamepads.sync([0, 2])
 	check(arena.gamepads.slots == [0, 2], "Dois controles recebem lados diferentes")
+	check(InputMap.event_is_action(button_event(0,JOY_BUTTON_Y),"p1_agent_pad") and InputMap.event_is_action(button_event(2,JOY_BUTTON_Y),"p2_agent_pad"),"Y do Agente 101 em ambos os controles")
 	for mapping in [[JOY_BUTTON_A, "jump"], [JOY_BUTTON_X, "punch"], [JOY_BUTTON_B, "kick"], [JOY_BUTTON_RIGHT_SHOULDER, "punch_heavy"], [JOY_BUTTON_DPAD_LEFT, "left"], [JOY_BUTTON_DPAD_RIGHT, "right"], [JOY_BUTTON_DPAD_DOWN, "duck"]]:
 		check(InputMap.event_is_action(button_event(0, mapping[0]), "p1_" + mapping[1]), "Controle P1: " + mapping[1])
 	check(not InputMap.event_is_action(button_event(2, JOY_BUTTON_X), "p1_punch"), "Controle P2 não aciona P1")

@@ -2,7 +2,7 @@
 extends RefCounted
 ## Atribui o primeiro controle livre a P1 e o segundo a P2.
 ## Mantém o controle de P2 no seu lado se P1 desconectar.
-const ACTIONS := ["left", "right", "jump", "duck", "punch", "kick", "guard", "punch_medium", "punch_heavy", "kick_medium", "kick_heavy", "run", "technique", "grab", "sword"]
+const ACTIONS := ["left", "right", "jump", "duck", "punch", "kick", "guard", "punch_medium", "punch_heavy", "kick_medium", "kick_heavy", "run", "technique", "grab", "sword", "agent_pad"]
 const DEADZONE: float = 0.24
 var slots: Array[int] = [-1, -1]
 
@@ -46,6 +46,7 @@ func rebuild_bindings() -> void:
 		add_button(prefix + "punch", device, JOY_BUTTON_X)
 		add_button(prefix + "kick", device, JOY_BUTTON_B)
 		add_button(prefix + "punch_medium", device, JOY_BUTTON_Y)
+		add_button(prefix + "agent_pad", device, JOY_BUTTON_Y)
 		add_button(prefix + "punch_heavy", device, JOY_BUTTON_RIGHT_SHOULDER)
 		add_button(prefix + "kick_medium", device, JOY_BUTTON_LEFT_SHOULDER)
 		add_button(prefix + "run", device, JOY_BUTTON_LEFT_STICK)

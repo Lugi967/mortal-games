@@ -31,10 +31,10 @@ func run() -> void:
 	await process_frame
 	arena.set_physics_process(false)
 	var props = arena.street_props
-	for identity in range(3):
+	for identity in BarrelFrames.ATLASES.keys():
 		for frame in range(8):
 			var data := BarrelFrames.frame_data(identity,frame)
-			check(data.bounds.size.y > 200,"Os 24 quadros contêm desenho visível")
+			check(data.bounds.size.y > 200,"Cada quadro contém desenho visível")
 			check(is_equal_approx(data.scale,BarrelFrames.frame_data(identity,2).scale),"Escala permanece constante entre os quadros")
 		for direction in [1.0,-1.0]:
 			arena.start_match(identity,(identity+1)%3,false)
@@ -86,20 +86,24 @@ func run() -> void:
 	props.interact(arena.p1)
 	step(arena,0.25)
 	check(props.delivery.is_empty(),"Barril em voo também bloqueia a nova dupla")
-	if "--render" in OS.get_cmdline_user_args():
-		for identity in range(3):
+	var render_agent := "--render-101" in OS.get_cmdline_user_args()
+	if "--render" in OS.get_cmdline_user_args() or render_agent:
+		for identity in ([4] if render_agent else BarrelFrames.ATLASES.keys()):
 			arena.start_match(identity,(identity+1)%3,false)
 			seed_pair(props)
 			arena.p1.position.x = 1590
 			props.interact(arena.p1)
 			step(arena,0.28)
+			if identity == 4:
+				arena.p1.gain_skill_from_damage(100)
 			arena.update_camera(0,true)
-			await capture("res://tools/barrel-hold-%d.png" % identity)
+			var folder := "res://.godot/" if render_agent else "res://tools/"
+			await capture(folder+"barrel-hold-%d.png" % identity)
 			props.interact(arena.p1)
 			step(arena,0.16)
-			await capture("res://tools/barrel-throw-%d.png" % identity)
+			await capture(folder+"barrel-throw-%d.png" % identity)
 			step(arena,0.12)
-			await capture("res://tools/barrel-release-%d.png" % identity)
+			await capture(folder+"barrel-release-%d.png" % identity)
 	arena.queue_free()
 	await process_frame
 	print("ANIMAÇÕES DOS BARRIS: %d verificações, %d falhas" % [checks,failures])

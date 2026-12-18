@@ -16,8 +16,8 @@ func run() -> void:
 	root.add_child(arena)
 	await process_frame
 	arena.set_physics_process(false)
-	for identity in range(2):
-		arena.start_match(identity,1-identity,false)
+	for identity in [0,1,4]:
+		arena.start_match(identity,1 if identity == 0 else 0,false)
 		check(arena.p1.skill_charge == 0 and arena.p2.skill_charge == 0,"Ambos começam com barra vazia")
 		check(not arena.p1.skill_ready(),"Barra vazia não indica pronta")
 		arena.p1.begin_attack("punch_light")

@@ -6,6 +6,16 @@ const LAYOUT = preload("res://assets/menus/character-select-layout.png")
 const DEGUSTADOR_ICON = preload("res://assets/menus/degustador-selection-icon-v2.png")
 const DOUG_ICON = preload("res://assets/menus/doug-selection-icon-v1.png")
 const BREAD_ICON = preload("res://assets/menus/homem-pao-selection-icon-v1.png")
+const GUSTAVO_ICON = preload("res://assets/menus/gustavo-tigre.png")
+const NEVES_ICON = preload("res://assets/menus/hatsune-neves.png")
+const SUPERKID_ICON = preload("res://assets/menus/superkid.png")
+const AgentData = preload("res://scripts/agent101_frames.gd")
+const AGENT_ICON = preload("res://assets/menus/agente-101.png")
+const ENZO_ICON = preload("res://assets/menus/enzo-selection-icon-v3.png")
+const EnzoSelection = preload("res://scripts/enzo_selection.gd")
+const CHARACTER_NAMES := ["DEGUSTADOR DA NOITE","DOUG XBOX","HOMEM PÃO","ENZO GAMES","AGENTE 101","SUPERKID","HATSUNE NEVES","GUSTAVO TIGRE"]
+const ICONS := [DEGUSTADOR_ICON,DOUG_ICON,BREAD_ICON,ENZO_ICON,AGENT_ICON,SUPERKID_ICON,NEVES_ICON,GUSTAVO_ICON]
+const CHARACTER_COUNT := 8
 const BreadArt = preload("res://scripts/bread_art.gd")
 const IdlePreview = preload("res://scripts/idle_animation.gd")
 const BLUE = Color("39b7ff")
@@ -37,6 +47,11 @@ func _ready() -> void:
 		choice.add_item("Degustador da Noite", 0)
 		choice.add_item("Doug Xbox", 1)
 		choice.add_item("Homem Pão", 2)
+		choice.add_item("Enzo Games", 3)
+		choice.add_item("Agente 101", 4)
+		choice.add_item("SuperKid", 5)
+		choice.add_item("Hatsune Neves", 6)
+		choice.add_item("Gustavo Tigre", 7)
 		choice.select(side)
 		choice.hide()
 		add_child(choice)
@@ -48,7 +63,9 @@ func _ready() -> void:
 		for column in range(10):
 			var x := 134.0 + column * 89.0 + (134.0 if column >= 5 else 0.0) - row * 5.0
 			var y := 427.0 + row * 101.0
-			roster.append(PackedVector2Array([Vector2(x,y),Vector2(x+76,y),Vector2(x+55,y+85),Vector2(x-21,y+85)]))
+			# O último espaço antes do botão aleatório é mais largo na arte de fundo.
+			var width := 87.0 if row == 0 and column == 4 else 76.0
+			roster.append(PackedVector2Array([Vector2(x,y),Vector2(x+width,y),Vector2(x+width-21,y+85),Vector2(x-21,y+85)]))
 	cpu_button = make_button("CONTRA A MÁQUINA", Vector2(427,628), Vector2(215,32), func(): set_cpu_mode(true))
 	local_button = make_button("2 JOGADORES", Vector2(650,628), Vector2(200,32), func(): set_cpu_mode(false))
 	start_button = make_button("COMEÇAR A LUTA  →", Vector2(1000,648), Vector2(220,34), request_fight)
@@ -111,14 +128,14 @@ func gamepad_button(button: JoyButton) -> void:
 		JOY_BUTTON_A: confirm_selection()
 		JOY_BUTTON_B: go_back()
 		JOY_BUTTON_Y: toggle_options()
-		JOY_BUTTON_X: select_character(randi_range(0,2))
+		JOY_BUTTON_X: select_character(randi_range(0,CHARACTER_COUNT-1))
 		JOY_BUTTON_START: request_fight()
 	queue_redraw()
 
 func change_gamepad_choice(direction: int) -> void:
 	if gamepad_row < 2:
 		var choice: OptionButton = p1_choice if gamepad_row == 0 else p2_choice
-		choice.select(posmod(choice.selected + direction, 3))
+		choice.select(posmod(choice.selected + direction, CHARACTER_COUNT))
 	elif gamepad_row == 2:
 		set_cpu_mode(not cpu_mode)
 	queue_redraw()
@@ -147,12 +164,12 @@ func _gui_input(event: InputEvent) -> void:
 				gamepad_row = 0
 			elif event.position.x > 800:
 				gamepad_row = 1
-		elif Rect2(565,424,142,181).has_point(event.position):
-			select_character(randi_range(0,2))
+		elif Rect2(565,424,142,181).has_point(event.position) and not Geometry2D.is_point_in_polygon(event.position,roster[4]) and not Geometry2D.is_point_in_polygon(event.position,roster[5]):
+			select_character(randi_range(0,CHARACTER_COUNT-1))
 		elif event.position.x < 110 or event.position.x > 1165:
 			change_gamepad_choice(1)
 		else:
-			for index in range(3):
+			for index in range(CHARACTER_COUNT):
 				if Geometry2D.is_point_in_polygon(event.position,roster[index]):
 					select_character(index)
 		queue_redraw()
@@ -190,17 +207,52 @@ func _process(dt: float) -> void:
 
 func draw_fighter_preview(identity: int, side: int, panel: PackedVector2Array) -> void:
 	var frame: int = IdlePreview.frame_index(preview_age + side * 0.25)
-	var data: Dictionary = BreadArt.frame_data("idle",BreadArt.idle_frame(preview_age)) if identity == 2 else IdlePreview.frame_data(identity,frame)
-	var base: Dictionary = BreadArt.frame_data("idle",0) if identity == 2 else IdlePreview.frame_data(identity,0)
+	var data: Dictionary
+	var base: Dictionary
+	var texture: Texture2D
+	var alignment := Vector2.ZERO
+	if ArenaFighter.ATLAS_ART.has(identity):
+		var art: Script = ArenaFighter.ATLAS_ART[identity]
+		var index: int = [0,0,1,2,3,3,3,2,1][int(preview_age*4.0)%9]
+		var rect: Rect2 = art.REGIONS["evento"][index]
+		data = {"region":rect}
+		base = {"bounds":Rect2(Vector2(2,2),rect.size)}
+		texture = art.SHEETS["evento"]
+	elif identity == 4:
+		var index: int = [124,125,126,126,127,127,126,125][int(preview_age * 3.0) % 8]
+		var rect: Rect2 = AgentData.FRAMES[index][0]
+		data = {"region":rect}
+		base = {"bounds":Rect2(Vector2(2,2),Vector2(rect.size.x,rect.size.y))}
+		texture = AgentData.SHEETS[7]
+	elif identity == 3:
+		data = EnzoSelection.frame_data(EnzoSelection.frame_index(preview_age))
+		var cell: Rect2 = data["region"]
+		base = {"bounds":Rect2(Vector2(2,2),cell.size-Vector2(2,2))}
+		texture = EnzoSelection.ATLAS
+		alignment = data["offset"]
+	elif identity == 2:
+		data = BreadArt.frame_data("idle",BreadArt.idle_frame(preview_age))
+		base = BreadArt.frame_data("idle",0)
+		texture = BreadArt.TEXTURES["idle"]
+	else:
+		data = IdlePreview.frame_data(identity,frame)
+		base = IdlePreview.frame_data(identity,0)
+		texture = IdlePreview.ATLASES[identity]
 	var bounds: Rect2 = base["bounds"]
 	var region: Rect2 = data["region"]
-	var texture: Texture2D = BreadArt.TEXTURES["idle"] if identity == 2 else IdlePreview.ATLASES[identity]
 	# Janela fixa da cabeça à barriga: escala estável ao respirar e trocar de quadro.
 	var torso_fraction := 0.60 if identity == 0 else 0.52
+	if identity in [4,5,6,7]: torso_fraction = 0.68
+	if identity == 3: torso_fraction = 1.0
 	var source := Rect2(region.position + bounds.position - Vector2(2,2),Vector2(bounds.size.x,bounds.size.y * torso_fraction))
 	var dimensions := source.size * (231.0/source.size.y)
 	var center_x := 303.0 if side == 0 else 970.0
 	var target := Rect2(Vector2(center_x-dimensions.x*0.5,103),dimensions)
+	if identity == 3:
+		alignment *= 231.0/source.size.y
+		if side == 1: alignment.x = -alignment.x
+		# Respiração subpixel contínua; movimento dos braços vem dos desenhos.
+		target.position += alignment+Vector2(0,sin(preview_age*TAU/2.5)*0.65)
 	var crop := PackedVector2Array([target.position,Vector2(target.end.x,target.position.y),target.end,Vector2(target.position.x,target.end.y)])
 	for polygon in Geometry2D.intersect_polygons(panel,crop):
 		var uv := PackedVector2Array()
@@ -217,7 +269,18 @@ func draw_roster_icon(points: PackedVector2Array, texture: Texture2D) -> void:
 	var bounds := Rect2(points[0],Vector2.ZERO)
 	for point in points:
 		bounds = bounds.expand(point)
+	if texture == SUPERKID_ICON:
+		# A moldura inclinada já faz parte do PNG transparente.
+		draw_texture_rect(texture,bounds,false)
+		return
 	var source := Rect2(Vector2(0.14,0.14),Vector2(0.72,0.72))
+	if texture == GUSTAVO_ICON:
+		source = Rect2(0,0,1,1)
+	elif texture == NEVES_ICON:
+		source = Rect2(0.185,0.075,0.72,0.72)
+	elif texture == AGENT_ICON:
+		# O rosto fica à esquerda na arte completa. Alinhar os olhos com os demais.
+		source = Rect2(0.19, 0.18, 0.55, 0.55)
 	var source_pixels := source.size * texture.get_size()
 	var scale_factor := maxf(bounds.size.x/source_pixels.x,bounds.size.y/source_pixels.y)
 	var visible_uv := bounds.size / scale_factor / texture.get_size()
@@ -237,15 +300,17 @@ func _draw() -> void:
 		draw_colored_polygon(panels[side],Color("102238"))
 		var identity: int = p1_choice.selected if side == 0 else p2_choice.selected
 		draw_fighter_preview(identity,side,panels[side])
-		label(["DEGUSTADOR DA NOITE","DOUG XBOX","HOMEM PÃO"][identity],Vector2(237 if side == 0 else 875,348),13,accent)
+		label(CHARACTER_NAMES[identity],Vector2(237 if side == 0 else 875,348),13,accent)
 		if gamepad_row == side:
 			outline(panels[side],accent,3)
 		label("ESCOLHENDO" if gamepad_row == side else "JOGADOR %d" % (side+1),Vector2(260 if side == 0 else 922,412),11,accent)
 	for index in range(roster.size()):
 		var points := roster[index]
-		draw_colored_polygon(points,Color("152538") if index < 3 else Color("111b29"))
-		if index < 3:
-			draw_roster_icon(points,[DEGUSTADOR_ICON,DOUG_ICON,BREAD_ICON][index])
+		draw_colored_polygon(points,Color("152538") if index < CHARACTER_COUNT else Color("111b29"))
+		if index < CHARACTER_COUNT:
+			draw_roster_icon(points,ICONS[index])
+			if index == 3:
+				outline(points,Color("ff951b"),2)
 			if p1_choice.selected == index:
 				outline(points,BLUE,3)
 				label("P1",points[0]+Vector2(2,17),12,BLUE)
@@ -256,7 +321,7 @@ func _draw() -> void:
 			draw_arc(center,7,PI,TAU,12,Color("536176"),2,true)
 			draw_rect(Rect2(center+Vector2(-10,0),Vector2(20,16)),Color("536176"))
 			label("EM BREVE",points[0]+Vector2(-1,72),8,Color("78899e"))
-		if index == hover_slot and index < 3:
+		if index == hover_slot and index < CHARACTER_COUNT:
 			outline(points,Color("ffd256"),3)
 	label(["P1 · ESCOLHA SEU PERSONAGEM","P2 · ESCOLHA SEU PERSONAGEM","ESCOLHA O MODO DE PARTIDA","TUDO PRONTO · ENTER PARA LUTAR"][gamepad_row],Vector2(470,325),13)
 	label("CPU" if cpu_mode else "2 JOGADORES",Vector2(605,350),12,Color("ffd256"))

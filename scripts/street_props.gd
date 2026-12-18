@@ -55,6 +55,7 @@ func available(fighter: ArenaFighter) -> bool:
 	return false
 
 func free_to_use(fighter: ArenaFighter) -> bool:
+	if fighter.enzo_form.busy(): return false
 	return fighter.barrel_pose not in ["pickup","throw"] and fighter.grounded() and not fighter.knocked_out and fighter.stun <= 0.0 and fighter.down_time <= 0.0 and fighter.dizzy_time <= 0.0 and fighter.attack_time <= 0.0 and fighter.cooldown <= 0.0 and fighter.special_kind.is_empty() and fighter.sword_summon_time <= 0.0 and not fighter.guard and not fighter.crouch
 
 func interact(fighter: ArenaFighter) -> bool:
@@ -211,7 +212,7 @@ func _draw() -> void:
 		var at: Vector2 = barrel.at
 		if barrel.state == "held":
 			var holder: ArenaFighter = barrel.holder
-			if BarrelAnimation.embeds_drum(holder.barrel_pose,holder.barrel_pose_age,holder.walking):
+			if BarrelAnimation.ATLASES.has(holder.identity) and BarrelAnimation.embeds_drum(holder.barrel_pose,holder.barrel_pose_age,holder.walking):
 				continue
 		draw_set_transform(Vector2(at.x,558),0,Vector2(1,0.22))
 		draw_circle(Vector2.ZERO,55,Color(0,0,0,0.3))

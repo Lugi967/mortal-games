@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enzo Games — prévia de arte</title>
+<style>
+body{margin:0;background:#151122;color:#f7ecff;font:16px system-ui}main{max-width:1000px;margin:32px auto;padding:24px}header{display:flex;gap:24px;align-items:center}header img{width:150px;border-radius:20px}h1{margin:0 0 10px}p{color:#c8bbd5;line-height:1.6}canvas{display:block;background:#252036;width:100%;height:auto;border-radius:16px;margin:22px 0}select,button{background:#403051;color:white;padding:12px;border:1px solid #9273af;border-radius:8px;font:inherit;margin:4px}a{color:#d4a6ff}
+</style>
+<main>
+<header><img src="selection-icon-v3.png" alt="Ícone do Enzo Games com macarronada e molho ao fundo"><div><h1>Enzo Games</h1><p>Forma base · arte independente · sem habilidades<br>Guarda de referência: 339 px, igual ao Degustador.</p></div></header>
+<label>Movimento <select id="move"></select></label>
+<button id="pause">Pausar</button><button id="flip">Virar</button>
+<canvas id="stage" width="1000" height="480" aria-label="Prévia animada dos sprites"></canvas>
+<p id="status" role="status">Carregando imagens…</p>
+<p>48 quadros em três pranchas transparentes. Esta página exibe a arte original; o Enzo também está disponível na seleção do jogo. <a href="README.md">Detalhes dos arquivos</a>.</p>
+</main>
+<script src="atlas-data.js"></script><script src="preview.js"></script>
+</html>
+

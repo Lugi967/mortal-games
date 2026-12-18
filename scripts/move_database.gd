@@ -65,7 +65,7 @@ static func get_move(id: String, identity: int = -1) -> Dictionary:
 	for row in SPECS:
 		if row[0] == key:
 			var definition := {"id":row[0],"name":row[1],"group":row[2],"pose":row[3],"damage":float(row[4]),"startup":float(row[5]),"active":float(row[6]),"recovery":float(row[7]),"reach":float(row[8]),"height":float(row[9]),"push":float(row[10]),"lift":float(row[11]),"down":row[12],"dash":float(row[13]),"type":row[14]}
-			if identity in [0,1,2] and (FLUID_LIGHT_TIMING.has(key) or FLUID_AIR_TIMING.has(key)):
+			if identity in [0,1,2,3,4,5,6,7] and (FLUID_LIGHT_TIMING.has(key) or FLUID_AIR_TIMING.has(key)):
 				var timing: Vector4 = FLUID_LIGHT_TIMING[key] if FLUID_LIGHT_TIMING.has(key) else FLUID_AIR_TIMING[key]
 				definition.startup = timing.x
 				definition.active = timing.y

@@ -46,11 +46,12 @@ func run() -> void:
 	a.position.x = 500.0
 	b.position.x = 520.0
 	arena.separate_fighters()
-	check(is_equal_approx(absf(a.position.x - b.position.x), 91.0), "Corpos não se atravessam no chão")
+	var minimum := a.body_radius()+b.body_radius()
+	check(is_equal_approx(absf(a.position.x - b.position.x), minimum), "Corpos não se atravessam no chão")
 	a.position = Vector2(100, 560)
 	b.position = Vector2(102, 560)
 	arena.separate_fighters()
-	check(a.position.x >= 100.0 and b.position.x >= 100.0 and absf(a.position.x - b.position.x) >= 91.0, "Separação respeita a parede")
+	check(a.position.x >= 100.0 and b.position.x >= 100.0 and absf(a.position.x - b.position.x) >= minimum, "Separação respeita a parede")
 	arena.reset_match()
 	a.position.x = 500.0
 	b.position.x = 630.0

@@ -28,11 +28,11 @@ func simulate(seconds: float) -> void:
 	for step in range(ceili(seconds*120.0)):
 		arena._physics_process(1.0/120.0)
 
-func has_hook_label(node: Node) -> bool:
+func has_hook_label(node: Node, agent: bool = false) -> bool:
 	if (node is Button or node is Label) and "gancho" in node.text.to_lower():
-		return true
+		return ("AGENTE 101" in node.text) == agent
 	for child in node.get_children():
-		if has_hook_label(child):
+		if has_hook_label(child,agent):
 			return true
 	return false
 
@@ -48,7 +48,7 @@ func run() -> void:
 		check(data["bounds"].size.y > 100,"Pose de tiro completa")
 		check(data["scale"] == arena.p1.SpecialAnimation.frame_data("gun",0)["scale"],"Escala constante ao andar atirando")
 	check(not arena.p1.begin_special("hook",1) and arena.p1.skill_charge == 100,"Habilidade removida não ativa nem consome barra")
-	check(not has_hook_label(arena.move_list),"Manual F2 não oferece a habilidade removida")
+	check(not has_hook_label(arena.move_list) and has_hook_label(arena.move_list,true),"Manual F2 oferece o gancho apenas para o Agente 101")
 	arena.demo_move("special_hook")
 	check(arena.p1.special_kind.is_empty() and arena.p1.skill_charge == 100,"Demonstração antiga não ativa habilidade removida")
 	arena.p1.skill_charge = 24.99

@@ -3,6 +3,7 @@ const Art = preload("res://scripts/victory_art.gd")
 const WalkCycle = preload("res://scripts/walk_cycle.gd")
 const IdleCycle = preload("res://scripts/idle_animation.gd")
 const DougArt = preload("res://scripts/doug_victory_art.gd")
+const TIGER_LOGO = preload("res://assets/fighters/gustavo-tigre/logo.png")
 const CAR_PARK: float = 820.0
 const GROUND: float = 610.0
 const DURATION: float = 6.6
@@ -46,6 +47,9 @@ func begin(winning_actor: ArenaFighter, name_text: String, screen_point: Vector2
 func reset() -> void:
 	if (car_mode or gaming_mode) and is_instance_valid(actor):
 		actor.visible = actor_was_visible
+	if is_instance_valid(actor) and actor.identity in [4,5,6,7]:
+		actor.victory_pose_age = -1.0
+		actor.queue_redraw()
 	actor = null
 	active = false
 	car_mode = false
@@ -57,6 +61,9 @@ func reset() -> void:
 func advance(dt: float) -> void:
 	if active:
 		age += dt
+		if is_instance_valid(actor) and actor.identity in [4,5,6,7]:
+			actor.victory_pose_age = age
+			actor.queue_redraw()
 		queue_redraw()
 
 func phase() -> String:
@@ -221,4 +228,6 @@ func _draw() -> void:
 			draw_wheels(at)
 	if gaming_mode:
 		draw_doug_victory()
+	if is_instance_valid(actor) and actor.identity == 7:
+		draw_texture_rect(TIGER_LOGO,Rect2(582,10,116,116),false)
 	draw_gold_name()
